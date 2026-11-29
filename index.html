@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Batalla de Misiles</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* Layout: mesa de ploteo naval — dos flotas enfrentadas, 3 carriles de 11 casillas, consola de dado abajo */
+:root {
+  --sea: #0d2230;
+  --sea-2: #12303f;
+  --grid: #21465a;
+  --ink: #e7eff3;
+  --muted: #8eabb9;
+  --p0: #ff7d5c;
+  --p0-dim: #7a3b2c;
+  --p1: #45d3c7;
+  --p1-dim: #1f6660;
+  --gold: #f3c14b;
+  --danger: #ff5a4e;
+  --display: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+  --body: "Barlow", "Segoe UI", system-ui, sans-serif;
+  --dock: clamp(46px, 10vw, 88px);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { min-height: 100%; }
+body {
+  margin: 0;
+  background:
+    radial-gradient(ellipse at 50% 0%, #17394b 0%, transparent 60%),
+    var(--sea);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 15px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 16px 32px;
+  -webkit-tap-highlight-color: transparent;
+}
+.wrap { max-width: 920px; margin: 0 auto; display: grid; gap: 14px; }
+
+/* ---------- Header ---------- */
+header.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+h1 {
+  font-family: var(--display); font-weight: 700; font-size: clamp(20px, 4vw, 28px);
+  letter-spacing: .04em; text-transform: uppercase; margin: 0; line-height: 1;
+}
+h1 span { color: var(--gold); }
+.tools { display: flex; gap: 8px; }
+.ghost {
+  font: 600 12px/1 var(--display); letter-spacing: .08em; text-transform: uppercase;
+  color: var(--muted); background: transparent; border: 1px solid var(--grid);
+  padding: 8px 12px; border-radius: 6px; cursor: pointer;
+}
+.ghost:hover { color: var(--ink); border-color: var(--muted); }
+button:focus-visible, .dock:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* ---------- Player plates ---------- */
+.plates { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.plate {
+  --c: var(--p0);
+  border: 1px solid var(--grid); border-radius: 8px; padding: 10px 12px;
+  display: grid; gap: 6px; background: var(--sea-2);
+  transition: border-color .25s, box-shadow .25s;
+  min-width: 0;
+}
+.plate.p1 { --c: var(--p1); text-align: right; }
+.plate.active { border-color: var(--c); box-shadow: 0 0 0 1px var(--c), 0 0 24px -6px var(--c); }
+.plate .lbl { font: 600 11px/1 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.plate.active .lbl { color: var(--c); }
+.plate .name { font: 700 clamp(16px, 3.4vw, 22px)/1.1 var(--display); color: var(--c); overflow-wrap: anywhere; }
+.fleet { display: flex; gap: 5px; }
+.plate.p1 .fleet { justify-content: flex-end; }
+.fleet i { width: 18px; height: 7px; border-radius: 1px 4px 4px 1px; background: var(--c); display: block; }
+.plate.p1 .fleet i { border-radius: 4px 1px 1px 4px; }
+.fleet i.dead { background: transparent; border: 1px dashed var(--muted); opacity: .6; }
+
+/* ---------- Board ---------- */
+.board {
+  position: relative; border: 1px solid var(--grid); border-radius: 10px;
+  background:
+    linear-gradient(var(--sea-2), var(--sea-2)) padding-box;
+  padding: 12px 10px; display: grid; gap: 12px;
+}
+.board.shake { animation: shake .5s cubic-bezier(.36,.07,.19,.97); }
+@keyframes shake {
+  10%, 90% { transform: translate(-1px, 1px); }
+  20%, 80% { transform: translate(3px, -2px); }
+  30%, 50%, 70% { transform: translate(-5px, 2px); }
+  40%, 60% { transform: translate(5px, -1px); }
+}
+.lane { display: grid; grid-template-columns: var(--dock) minmax(0, 1fr) var(--dock); gap: 6px; align-items: center; }
+.lane-tag {
+  grid-column: 1 / -1; font: 600 10px/1 var(--display); letter-spacing: .18em;
+  text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 8px;
+}
+.lane-tag::before, .lane-tag::after { content: ""; flex: 1; height: 1px; background: var(--grid); }
+
+.dock {
+  position: relative; height: 58px; border-radius: 8px; border: 1px dashed transparent;
+  display: grid; place-items: center; background: none; padding: 0; color: inherit;
+}
+.dock.empty { border-color: var(--grid); }
+.dock.can { cursor: pointer; border-color: var(--c); border-style: solid; background: color-mix(in srgb, var(--c) 12%, transparent); animation: pulse 1.2s ease-in-out infinite; }
+.dock.cant { opacity: .45; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 25%, transparent); } }
+.dock .badge {
+  position: absolute; top: -9px; left: 50%; transform: translateX(-50%);
+  font: 700 11px/1 var(--display); background: var(--c); color: var(--sea);
+  padding: 3px 6px; border-radius: 4px; white-space: nowrap; pointer-events: none;
+}
+.dock .badge.no { background: var(--grid); color: var(--muted); }
+.p0s { --c: var(--p0); }
+.p1s { --c: var(--p1); }
+
+.ship { width: 100%; display: grid; justify-items: center; gap: 2px; color: var(--c); pointer-events: none; }
+.ship svg { width: 92%; height: auto; display: block; filter: drop-shadow(0 2px 6px color-mix(in srgb, var(--c) 40%, transparent)); }
+.ship.flip svg { transform: scaleX(-1); }
+.ship small { font: 600 10px/1 var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.wreck { width: 92%; color: #4a5a63; display: grid; justify-items: center; gap: 2px; pointer-events: none; }
+.wreck svg { width: 100%; display: block; }
+.wreck.flip svg { transform: scaleX(-1); }
+.wreck small { font: 600 10px/1 var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--danger); opacity: .8; }
+.smoke { position: absolute; left: 50%; top: 4px; width: 8px; height: 8px; pointer-events: none; }
+.smoke b { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: #6d7c84; opacity: 0; animation: puff 2.4s infinite ease-out; }
+.smoke b:nth-child(2) { animation-delay: .8s; }
+.smoke b:nth-child(3) { animation-delay: 1.6s; }
+@keyframes puff { 0% { transform: translate(0,0) scale(.5); opacity: .55; } 100% { transform: translate(6px,-26px) scale(2.2); opacity: 0; } }
+
+.tracks { display: grid; gap: 4px; min-width: 0; }
+.track { position: relative; display: grid; grid-template-columns: repeat(11, 1fr); gap: 2px; height: 24px; }
+.track.t1 { transform: scaleX(-1); }
+.cell {
+  border-radius: 3px; background: color-mix(in srgb, var(--c) 7%, var(--sea));
+  border: 1px solid color-mix(in srgb, var(--c) 18%, var(--grid));
+  display: grid; place-items: center; font: 500 9px/1 var(--display); color: var(--muted);
+  transition: background .2s, border-color .2s;
+}
+.track.t1 .cell span { transform: scaleX(-1); }
+.cell:last-child { border-color: color-mix(in srgb, var(--c) 45%, var(--grid)); }
+.cell.passed { background: color-mix(in srgb, var(--c) 22%, var(--sea)); }
+.cell.aim { background: color-mix(in srgb, var(--c) 55%, var(--sea)); border-color: var(--c); color: var(--sea); font-weight: 700; }
+.missile {
+  position: absolute; top: 50%; left: calc((var(--k, 0) - .5) / 11 * 100%);
+  width: clamp(16px, 3.4vw, 26px); transform: translate(-50%, -50%);
+  transition: left .17s linear, opacity .2s; color: var(--c); pointer-events: none; z-index: 2;
+  filter: drop-shadow(0 0 4px var(--c));
+}
+.missile svg { display: block; width: 100%; }
+.missile.off { opacity: 0; }
+.missile .flame { animation: flicker .12s infinite alternate; transform-origin: right center; }
+@keyframes flicker { to { transform: scaleX(.55); } }
+
+/* ---------- Console ---------- */
+.console {
+  display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center;
+  border: 1px solid var(--grid); border-radius: 10px; padding: 14px 16px; background: var(--sea-2);
+}
+.die {
+  width: 74px; height: 74px; border-radius: 14px; background: #f7f3ea;
+  box-shadow: inset 0 -5px 0 #d6cfc0, 0 6px 18px rgba(0,0,0,.4);
+  display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+  padding: 11px; gap: 3px;
+}
+.die i { border-radius: 50%; background: transparent; margin: 2px; }
+.die i.on { background: #1b2a33; }
+.die.rolling { animation: tumble .5s linear infinite; }
+.die.landed { animation: land .35s cubic-bezier(.3,1.6,.5,1); }
+.die.idle { opacity: .35; }
+@keyframes tumble { 0% { transform: rotate(0) scale(1); } 50% { transform: rotate(180deg) scale(.88); } 100% { transform: rotate(360deg) scale(1); } }
+@keyframes land { 0% { transform: scale(1.3); } 100% { transform: scale(1); } }
+.ctrl { display: grid; gap: 10px; min-width: 0; }
+.status { font: 500 16px/1.35 var(--body); min-height: 2.7em; text-wrap: balance; }
+.status b { font-family: var(--display); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.primary {
+  font: 700 15px/1 var(--display); letter-spacing: .08em; text-transform: uppercase;
+  background: var(--gold); color: #1d1608; border: 0; border-radius: 8px;
+  padding: 13px 20px; cursor: pointer; box-shadow: 0 4px 0 #a37d22;
+  transition: transform .08s, box-shadow .08s, opacity .2s;
+}
+.primary:active { transform: translateY(3px); box-shadow: 0 1px 0 #a37d22; }
+.primary:disabled { opacity: .35; cursor: default; transform: none; box-shadow: 0 4px 0 #a37d22; }
+.primary.alt { background: var(--ink); box-shadow: 0 4px 0 #8a9aa2; }
+
+.log { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.log li { overflow-wrap: anywhere; }
+.log li:first-child { color: var(--ink); }
+.log .c0 { color: var(--p0); font-weight: 600; }
+.log .c1 { color: var(--p1); font-weight: 600; }
+details.rules { font-size: 14px; color: var(--muted); }
+details.rules summary { cursor: pointer; font: 600 12px/1 var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--ink); padding: 6px 0; }
+details.rules ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; max-width: 65ch; }
+
+/* ---------- Overlays ---------- */
+.overlay {
+  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
+  background: rgba(6, 16, 23, .78); backdrop-filter: blur(3px);
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+.card {
+  width: min(440px, 100%); background: var(--sea-2); border: 1px solid var(--grid);
+  border-radius: 12px; padding: 22px; display: grid; gap: 16px;
+  box-shadow: 0 20px 60px rgba(0,0,0,.5);
+  animation: rise .35s ease-out;
+}
+@keyframes rise { from { transform: translateY(14px); opacity: 0; } }
+.card h2 { margin: 0; font: 700 24px/1.1 var(--display); text-transform: uppercase; letter-spacing: .04em; text-wrap: balance; }
+.card p { margin: 0; color: var(--muted); line-height: 1.45; }
+.field { display: grid; gap: 6px; }
+.field label { font: 600 11px/1 var(--display); letter-spacing: .14em; text-transform: uppercase; }
+.field.f0 label { color: var(--p0); }
+.field.f1 label { color: var(--p1); }
+.field input {
+  font: 500 17px/1 var(--body); color: var(--ink); background: var(--sea);
+  border: 1px solid var(--grid); border-radius: 8px; padding: 12px; width: 100%;
+}
+.field.f0 input:focus { border-color: var(--p0); outline: none; }
+.field.f1 input:focus { border-color: var(--p1); outline: none; }
+.winner { font: 700 clamp(28px, 7vw, 40px)/1.05 var(--display); text-transform: uppercase; }
+
+/* ---------- Modo de juego / red ---------- */
+.overlay { overflow-y: auto; }
+.card { margin-block: auto; }
+.modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--sea); border: 1px solid var(--grid); border-radius: 9px; padding: 4px; }
+.mode { font: 600 12px/1.15 var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: transparent; border: 0; border-radius: 6px; padding: 9px 4px; cursor: pointer; }
+.mode.on { background: var(--sea-2); color: var(--gold); box-shadow: 0 0 0 1px var(--grid); }
+.pane { display: grid; gap: 12px; }
+.step { display: flex; gap: 10px; align-items: baseline; font-weight: 500; }
+.step .num { font: 700 12px/1 var(--display); color: var(--sea); background: var(--gold); border-radius: 50%; width: 22px; height: 22px; display: inline-grid; place-items: center; flex: none; }
+textarea.code { font: 500 12px/1.35 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; color: var(--ink); background: var(--sea); border: 1px solid var(--grid); border-radius: 8px; padding: 10px; width: 100%; resize: vertical; word-break: break-all; }
+textarea.code:focus { border-color: var(--gold); outline: none; }
+.netmsg { font-size: 14px; min-height: 1.2em; }
+.netmsg.ok { color: var(--p1); }
+.netmsg.err { color: var(--danger); }
+.spin { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--muted); border-top-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -1px; margin-right: 6px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.netpill { font: 600 11px/1 var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--p1); border: 1px solid var(--p1-dim); border-radius: 999px; padding: 6px 10px; display: inline-flex; align-items: center; gap: 6px; }
+.netpill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.netpill.off { color: var(--danger); border-color: var(--danger); }
+canvas#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 40; }
+.flash { position: fixed; inset: 0; background: #fff3d1; pointer-events: none; z-index: 39; opacity: 0; }
+.flash.go { animation: flash .45s ease-out; }
+@keyframes flash { 0% { opacity: .45; } 100% { opacity: 0; } }
+
+@media (max-width: 520px) {
+  .console { grid-template-columns: 1fr; justify-items: start; }
+  .console .die { justify-self: center; }
+  .ctrl { width: 100%; }
+  .row .primary { flex: 1; }
+  .board { padding: 10px 6px; }
+  .cell span { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <h1>Batalla de <span>Misiles</span></h1>
+    <div class="tools">
+      <span class="netpill" id="netPill" hidden>En red</span>
+      <button class="ghost" id="muteBtn" type="button">Sonido: sí</button>
+      <button class="ghost" id="newBtn" type="button">Nueva partida</button>
+    </div>
+  </header>
+
+  <div class="plates">
+    <div class="plate p0" id="plate0"><span class="lbl">Flota izquierda</span><span class="name" id="name0">Jugador 1</span><div class="fleet" id="fleet0"></div></div>
+    <div class="plate p1" id="plate1"><span class="lbl">Flota derecha</span><span class="name" id="name1">Jugador 2</span><div class="fleet" id="fleet1"></div></div>
+  </div>
+
+  <div class="board" id="board"></div>
+
+  <section class="console">
+    <div class="die idle" id="die" aria-label="Dado"></div>
+    <div class="ctrl">
+      <div class="status" id="status" aria-live="polite"></div>
+      <div class="row">
+        <button class="primary" id="rollBtn" type="button">Lanzar dado</button>
+        <button class="primary alt" id="passBtn" type="button" hidden>Pasar turno</button>
+      </div>
+    </div>
+  </section>
+
+  <ul class="log" id="log"></ul>
+
+  <details class="rules">
+    <summary>Reglas</summary>
+    <ul>
+      <li>Cada jugador tiene 3 naves, una por carril. Entre tu nave y la rival hay 11 casillas.</li>
+      <li>En tu turno lanzas el dado y eliges desde qué nave disparas. Su misil avanza tantas casillas como marca el dado, y se queda ahí hasta tu próximo disparo con esa nave.</li>
+      <li>Para hundir la nave rival el misil tiene que llegar exactamente a la casilla 11. Si el dado te hace pasar de largo, esa nave no puede disparar.</li>
+      <li>Si ninguna nave puede disparar sin pasarse, pierdes el turno.</li>
+      <li>Cuando hundes una nave, tu misil vuelve a cero. Si una nave se queda sin rival enfrente, navega sola a un carril libre donde quede un enemigo, con el misil desde cero.</li>
+      <li>Gana quien hunda primero las 3 naves del rival.</li>
+    </ul>
+  </details>
+</div>
+
+<div class="flash" id="flash"></div>
+<canvas id="fx"></canvas>
+<div class="overlay" id="setup">
+  <div class="card">
+    <h2>Preparen las flotas</h2>
+    <p id="setupNote">Tres naves por bando, 11 casillas hasta el rival. Hay que acertar con el número exacto.</p>
+    <div class="modes">
+      <button class="mode on" type="button" data-mode="local">Este celular</button>
+      <button class="mode" type="button" data-mode="host">Crear en red</button>
+      <button class="mode" type="button" data-mode="join">Unirse</button>
+    </div>
+
+    <form class="pane" id="paneLocal" autocomplete="off">
+      <p>Los dos juegan pasándose este mismo celular.</p>
+      <div class="field f0"><label for="in0">Flota izquierda</label><input id="in0" maxlength="18" placeholder="Jugador 1"></div>
+      <div class="field f1"><label for="in1">Flota derecha</label><input id="in1" maxlength="18" placeholder="Jugador 2"></div>
+      <button class="primary" type="submit">Comenzar batalla</button>
+    </form>
+
+    <div class="pane" id="paneHost" hidden>
+      <p>Cada uno juega en su celular, conectados al mismo WiFi. Tú tendrás la flota izquierda y empiezas.</p>
+      <div class="field f0"><label for="hostName">Tu nombre</label><input id="hostName" maxlength="18" placeholder="Jugador 1" autocomplete="off"></div>
+      <button class="primary" type="button" id="hostGen">Crear partida</button>
+      <div class="pane" id="hostStep2" hidden>
+        <div class="step"><span class="num">1</span><span>Envía este código a tu rival (por WhatsApp, por ejemplo).</span></div>
+        <textarea class="code" id="hostCode" rows="4" readonly></textarea>
+        <div class="row"><button class="ghost" type="button" id="hostCopy">Copiar código</button><button class="ghost" type="button" id="hostShare">Compartir</button></div>
+        <div class="step"><span class="num">2</span><span>Tu rival te devolverá otro código. Pégalo aquí.</span></div>
+        <textarea class="code" id="hostReply" rows="4" placeholder="Pega el código de respuesta"></textarea>
+        <button class="primary" type="button" id="hostConnect">Conectar</button>
+      </div>
+      <p class="netmsg" id="hostMsg"></p>
+    </div>
+
+    <div class="pane" id="paneJoin" hidden>
+      <p>Cada uno juega en su celular, conectados al mismo WiFi. Tú tendrás la flota derecha.</p>
+      <div class="field f1"><label for="joinName">Tu nombre</label><input id="joinName" maxlength="18" placeholder="Jugador 2" autocomplete="off"></div>
+      <div class="step"><span class="num">1</span><span>Pega el código que te envió quien creó la partida.</span></div>
+      <textarea class="code" id="joinCode" rows="4" placeholder="Pega el código de la partida"></textarea>
+      <button class="primary" type="button" id="joinGen">Unirme</button>
+      <div class="pane" id="joinStep2" hidden>
+        <div class="step"><span class="num">2</span><span>Envía este código de respuesta a tu rival.</span></div>
+        <textarea class="code" id="joinReply" rows="4" readonly></textarea>
+        <div class="row"><button class="ghost" type="button" id="joinCopy">Copiar código</button><button class="ghost" type="button" id="joinShare">Compartir</button></div>
+      </div>
+      <p class="netmsg" id="joinMsg"></p>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="over" hidden>
+  <div class="card">
+    <p id="overSub">Victoria</p>
+    <div class="winner" id="overName"></div>
+    <p id="overTxt"></p>
+    <div class="row">
+      <button class="primary" id="againBtn" type="button">Revancha</button>
+      <button class="ghost" id="namesBtn" type="button">Cambiar nombres</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+const N = 11;
+const SHIP_NAMES = ["Alfa", "Bravo", "Delta"];
+const LANE_NAMES = ["Carril norte", "Carril centro", "Carril sur"];
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const SHIP_SVG = `<svg viewBox="0 0 64 30" aria-hidden="true"><path fill="currentColor" d="M1 17h52l10-6-5 13H7z"/><rect fill="currentColor" opacity=".8" x="15" y="9" width="20" height="8" rx="1.5"/><rect fill="currentColor" opacity=".8" x="21" y="3" width="7" height="6" rx="1"/><path stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M35 12.5h15"/><circle cx="20" cy="13" r="1.4" fill="#0d2230"/><circle cx="26" cy="13" r="1.4" fill="#0d2230"/><circle cx="32" cy="13" r="1.4" fill="#0d2230"/></svg>`;
+const WRECK_SVG = `<svg viewBox="0 0 64 30" aria-hidden="true"><path fill="currentColor" d="M3 21l20-3 6 4 8-5 18 2 6 4-4 4H8z"/><path fill="currentColor" opacity=".7" d="M18 18l4-7 6 2-2 6z"/><path stroke="#ff5a4e" stroke-width="1.4" opacity=".7" d="M30 20l3-4M40 21l2-3"/></svg>`;
+const MISSILE_SVG = `<svg viewBox="0 0 30 12" aria-hidden="true"><path class="flame" fill="#f3c14b" d="M6 4H0l3 2-3 2h6z"/><path fill="currentColor" d="M6 3h16l7 3-7 3H6l-2 2.5V.5z"/><rect x="12" y="3" width="2" height="6" fill="#0d2230" opacity=".35"/></svg>`;
+
+let S = null;
+let busy = false;
+let muted = false;
+
+// ---------- Red (WebRTC directo entre navegadores) ----------
+const NET = { on: false, me: null, pc: null, ch: null, myName: "", connectTimer: 0 };
+const canAct = p => !NET.on || NET.me === p;
+
+// ---------- Storage (comodidad: recordar nombres) ----------
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} }
+};
+
+// ---------- Sound ----------
+let ac = null;
+function audio() {
+  if (muted) return null;
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === "suspended") ac.resume(); } catch { return null; }
+  return ac;
+}
+function tone(freq, dur, type = "square", vol = .05, slide = 0) {
+  const a = audio(); if (!a) return;
+  const o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.value = freq;
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), a.currentTime + dur);
+  g.gain.setValueAtTime(vol, a.currentTime);
+  g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + dur);
+  o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + dur);
+}
+function noise(dur, vol = .3, cutoff = 900) {
+  const a = audio(); if (!a) return;
+  const len = Math.floor(a.sampleRate * dur), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
+  const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  f.type = "lowpass"; f.frequency.value = cutoff; g.gain.value = vol;
+  src.buffer = buf; src.connect(f).connect(g).connect(a.destination); src.start();
+}
+const sfx = {
+  dice() { tone(300 + Math.random() * 200, .04, "square", .03); },
+  launch() { noise(.35, .12, 2500); tone(220, .35, "sawtooth", .03, 500); },
+  step() { tone(640, .05, "triangle", .04); },
+  boom() { noise(1.1, .55, 700); tone(90, .6, "sine", .25, -60); },
+  sail() { tone(180, .4, "sine", .05, 80); },
+  fail() { tone(260, .18, "square", .04, -120); setTimeout(() => tone(180, .25, "square", .04, -80), 160); },
+  win() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, .25, "triangle", .07), i * 140)); },
+  join() { tone(660, .12, "triangle", .06); setTimeout(() => tone(880, .18, "triangle", .06), 120); }
+};
+
+// ---------- Particles ----------
+const cv = $("fx"), cx = cv.getContext("2d");
+let parts = [], raf = 0;
+function sizeCanvas() { const dpr = devicePixelRatio || 1; cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+addEventListener("resize", sizeCanvas); sizeCanvas();
+function loop() {
+  cx.clearRect(0, 0, innerWidth, innerHeight);
+  parts = parts.filter(p => p.life > 0);
+  for (const p of parts) {
+    p.life -= p.decay; p.x += p.vx; p.y += p.vy; p.vx *= p.drag; p.vy = p.vy * p.drag + p.grav; p.r += p.grow;
+    const a = Math.max(0, p.life);
+    if (p.ring) {
+      cx.strokeStyle = `rgba(255,236,190,${a * .8})`; cx.lineWidth = 3 * a + .5;
+      cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, Math.PI * 2); cx.stroke();
+    } else {
+      cx.fillStyle = p.color.replace("A", a.toFixed(3));
+      cx.beginPath(); cx.arc(p.x, p.y, Math.max(.1, p.r), 0, Math.PI * 2); cx.fill();
+    }
+  }
+  raf = parts.length ? requestAnimationFrame(loop) : 0;
+}
+function emit(list) { parts.push(...list); if (!raf) raf = requestAnimationFrame(loop); }
+const P = (o) => Object.assign({ vx: 0, vy: 0, drag: .96, grav: 0, grow: 0, life: 1, decay: .02, r: 3, color: "rgba(255,255,255,A)" }, o);
+function trail(x, y, dir) {
+  if (reduced) return;
+  const l = [];
+  for (let i = 0; i < 4; i++) l.push(P({ x, y, vx: -dir * (Math.random() * 1.2), vy: (Math.random() - .5) * .6, r: 2 + Math.random() * 2, grow: .12, decay: .025, color: "rgba(170,190,200,A)" }));
+  l.push(P({ x, y, r: 3, decay: .08, color: "rgba(243,193,75,A)" }));
+  emit(l);
+}
+function explode(x, y) {
+  const l = [];
+  const n = reduced ? 20 : 70;
+  l.push(P({ x, y, ring: true, r: 6, grow: 3.2, decay: .03 }));
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, s = 1 + Math.random() * 7;
+    const hot = ["rgba(255,245,200,A)", "rgba(255,190,70,A)", "rgba(255,110,50,A)", "rgba(230,60,40,A)"][i % 4];
+    l.push(P({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1, r: 2 + Math.random() * 5, grow: -.03, decay: .012 + Math.random() * .02, drag: .93, color: hot }));
+  }
+  for (let i = 0; i < n / 3; i++) {
+    const a = Math.random() * Math.PI * 2, s = 3 + Math.random() * 5;
+    l.push(P({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 3, r: 1.5, grav: .25, drag: .98, decay: .012, color: "rgba(90,105,112,A)" }));
+  }
+  for (let i = 0; i < n / 3; i++) {
+    l.push(P({ x: x + (Math.random() - .5) * 20, y, vx: (Math.random() - .5) * 1.2, vy: -.4 - Math.random() * 1.2, r: 6 + Math.random() * 6, grow: .25, decay: .008, drag: .99, color: "rgba(80,90,96,A)" }));
+  }
+  emit(l);
+}
+
+// ---------- Board DOM ----------
+const board = $("board");
+const lanes = [];
+const shipEls = [[], []];
+function buildBoard() {
+  board.innerHTML = "";
+  for (let l = 0; l < 3; l++) {
+    const lane = document.createElement("div");
+    lane.className = "lane";
+    lane.innerHTML = `<div class="lane-tag">${LANE_NAMES[l]}</div>`;
+    const docks = [0, 1].map(p => {
+      const d = document.createElement("button");
+      d.type = "button"; d.className = `dock p${p}s`; d.dataset.p = p; d.dataset.l = l;
+      d.addEventListener("click", () => fireClick(p, l));
+      d.addEventListener("pointerenter", () => preview(p, l, true));
+      d.addEventListener("pointerleave", () => preview(p, l, false));
+      d.addEventListener("focus", () => preview(p, l, true));
+      d.addEventListener("blur", () => preview(p, l, false));
+      return d;
+    });
+    const tracks = document.createElement("div"); tracks.className = "tracks";
+    const tr = [0, 1].map(p => {
+      const t = document.createElement("div"); t.className = `track t${p} p${p}s`;
+      for (let i = 1; i <= N; i++) { const c = document.createElement("div"); c.className = "cell"; c.innerHTML = `<span>${i}</span>`; t.appendChild(c); }
+      const m = document.createElement("div"); m.className = "missile off"; m.innerHTML = MISSILE_SVG; t.appendChild(m);
+      tracks.appendChild(t);
+      return t;
+    });
+    lane.append(docks[0], tracks, docks[1]);
+    board.appendChild(lane);
+    lanes.push({ docks, tracks: tr, missiles: tr.map(t => t.querySelector(".missile")), cells: tr.map(t => [...t.querySelectorAll(".cell")]) });
+  }
+  for (const p of [0, 1]) for (let i = 0; i < 3; i++) {
+    const el = document.createElement("div");
+    el.className = "ship" + (p ? " flip" : "");
+    el.innerHTML = SHIP_SVG + `<small>${SHIP_NAMES[i]}</small>`;
+    shipEls[p][i] = el;
+  }
+}
+
+// ---------- Game state ----------
+const isShip = s => s && !s.wreck;
+function newGame(names, starter = 0) {
+  S = {
+    names, turn: starter, roll: null, phase: "roll",
+    slots: [0, 1].map(() => [0, 1, 2].map(i => ({ id: i, m: 0 }))),
+    log: [], over: null
+  };
+  $("die").className = "die idle"; showFace(1);
+  update(); setStatus(); renderLog();
+}
+function alive(p) { return S.slots[p].filter(isShip).length; }
+function canFire(p, l) {
+  const s = S.slots[p][l];
+  return S.roll != null && isShip(s) && isShip(S.slots[1 - p][l]) && s.m + S.roll <= N;
+}
+function validLanes(p) { return [0, 1, 2].filter(l => canFire(p, l)); }
+function rebalance() {
+  const moves = [];
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const p of [0, 1]) for (let l = 0; l < 3; l++) {
+      const s = S.slots[p][l];
+      if (!isShip(s) || isShip(S.slots[1 - p][l])) continue;
+      const to = [0, 1, 2].find(l2 => !isShip(S.slots[p][l2]) && isShip(S.slots[1 - p][l2]));
+      if (to == null) continue;
+      S.slots[p][to] = s; s.m = 0;
+      S.slots[p][l] = null;
+      moves.push({ p, id: s.id, from: l, to });
+      changed = true;
+    }
+  }
+  return moves;
+}
+
+// ---------- Rendering ----------
+function esc(t) { const d = document.createElement("div"); d.textContent = t; return d.innerHTML; }
+function nameTag(p) { return `<b class="c${p}">${esc(S.names[p])}</b>`; }
+function addLog(html) { S.log.unshift(html); S.log = S.log.slice(0, 5); renderLog(); }
+function renderLog() { $("log").innerHTML = S ? S.log.map(h => `<li>${h}</li>`).join("") : ""; }
+
+function update() {
+  for (const p of [0, 1]) {
+    $("name" + p).textContent = S.names[p];
+    $("plate" + p).classList.toggle("active", S.over == null && S.turn === p);
+    $("plate" + p).querySelector(".lbl").textContent = (p ? "Flota derecha" : "Flota izquierda") + (NET.on && NET.me === p ? " · Tú" : "");
+    $("fleet" + p).innerHTML = [0, 1, 2].map(i => `<i class="${i < alive(p) ? "" : "dead"}"></i>`).join("");
+  }
+  for (let l = 0; l < 3; l++) {
+    const L = lanes[l];
+    for (const p of [0, 1]) {
+      const d = L.docks[p], s = S.slots[p][l];
+      [...d.querySelectorAll(".wreck, .badge, .smoke")].forEach(n => n.remove());
+      if (isShip(s)) {
+        const el = shipEls[p][s.id];
+        if (el.parentNode !== d) d.appendChild(el);
+      } else {
+        const own = shipEls[p].find(e => e.parentNode === d);
+        if (own) own.remove();
+        if (s && s.wreck) {
+          const w = document.createElement("div"); w.className = "wreck" + (p ? " flip" : "");
+          w.innerHTML = WRECK_SVG + `<small>Hundida</small>`;
+          const sm = document.createElement("div"); sm.className = "smoke"; sm.innerHTML = "<b></b><b></b><b></b>";
+          d.append(w, sm);
+        }
+      }
+      d.classList.toggle("empty", !s);
+      const mine = S.over == null && S.phase === "choose" && S.turn === p && canAct(p) && isShip(s);
+      const ok = mine && canFire(p, l);
+      d.classList.toggle("can", ok);
+      d.classList.toggle("cant", mine && !ok);
+      d.disabled = !ok;
+      d.setAttribute("aria-label", isShip(s) ? `${S.names[p]}: nave ${SHIP_NAMES[s.id]}, misil en casilla ${s.m} de ${N}` : (s ? "Nave hundida" : "Puesto vacío"));
+      if (mine) {
+        const b = document.createElement("span");
+        if (ok) { b.className = "badge"; b.textContent = s.m + S.roll === N ? "¡Impacto!" : `→ ${s.m + S.roll}`; }
+        else { b.className = "badge no"; b.textContent = isShip(S.slots[1 - p][l]) ? "Se pasa" : "Sin blanco"; }
+        d.appendChild(b);
+      }
+      const m = L.missiles[p];
+      const k = isShip(s) ? s.m : 0;
+      m.style.setProperty("--k", k);
+      m.classList.toggle("off", k === 0);
+      L.cells[p].forEach((c, i) => { c.classList.toggle("passed", i < k); c.classList.remove("aim"); });
+    }
+  }
+}
+function preview(p, l, on) {
+  if (!S || S.phase !== "choose" || S.turn !== p || !canAct(p) || !canFire(p, l)) return;
+  const t = S.slots[p][l].m + S.roll;
+  lanes[l].cells[p].forEach((c, i) => c.classList.toggle("aim", on && i === t - 1));
+}
+function setStatus(extra) {
+  const st = $("status"), rb = $("rollBtn"), pb = $("passBtn");
+  pb.hidden = true;
+  if (!S) return;
+  if (S.over != null) { st.innerHTML = `${nameTag(S.over)} hundió toda la flota rival.`; rb.disabled = true; return; }
+  const who = nameTag(S.turn);
+  const mineTurn = canAct(S.turn);
+  const you = NET.on && mineTurn;
+  if (S.phase === "roll") {
+    if (mineTurn) { st.innerHTML = extra || (you ? `Tu turno, ${who}. Lanza el dado.` : `Turno de ${who}. Lanza el dado.`); rb.disabled = false; }
+    else { st.innerHTML = `<span class="spin"></span>Turno de ${who}. Esperando su tiro…`; rb.disabled = true; }
+  } else if (S.phase === "choose") {
+    st.innerHTML = mineTurn ? `${who} sacó <b>${S.roll}</b>. Elige desde qué nave disparar.` : `<span class="spin"></span>${who} sacó <b>${S.roll}</b> y está eligiendo nave…`;
+    rb.disabled = true;
+  } else if (S.phase === "stuck") {
+    st.innerHTML = `${who} sacó <b>${S.roll}</b>. Ninguna nave puede disparar sin pasarse de la casilla ${N}.` + (mineTurn ? "" : " Pierde el turno.");
+    rb.disabled = true; pb.hidden = !mineTurn;
+  } else { rb.disabled = true; }
+}
+
+// ---------- Dice ----------
+const FACES = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+const die = $("die");
+die.innerHTML = "<i></i>".repeat(9);
+function showFace(n) { [...die.children].forEach((pip, i) => pip.classList.toggle("on", FACES[n].includes(i))); }
+showFace(1);
+
+// ---------- Acciones (se ejecutan en orden, iguales en ambos celulares) ----------
+let queue = Promise.resolve();
+function enqueue(fn) { queue = queue.then(fn).catch(err => console.error(err)); }
+
+function rollClick() {
+  if (busy || !S || S.phase !== "roll" || S.over != null || !canAct(S.turn)) return;
+  busy = true;
+  const v = 1 + Math.floor(Math.random() * 6);
+  send({ t: "roll", v });
+  enqueue(() => doRoll(v));
+}
+function fireClick(p, l) {
+  if (busy || !S || S.phase !== "choose" || S.turn !== p || !canAct(p) || !canFire(p, l)) return;
+  busy = true;
+  send({ t: "fire", l });
+  enqueue(() => doFire(p, l));
+}
+function passClick() {
+  if (!S || S.phase !== "stuck" || !canAct(S.turn)) return;
+  send({ t: "pass" });
+  enqueue(doPass);
+}
+
+async function doRoll(r) {
+  if (!S || S.phase !== "roll") return;
+  busy = true; S.phase = "anim"; setStatus();
+  die.className = "die rolling";
+  const spins = reduced ? 1 : 11;
+  for (let i = 0; i < spins; i++) { showFace(1 + Math.floor(Math.random() * 6)); sfx.dice(); await sleep(45 + i * 9); }
+  showFace(r);
+  die.className = "die"; void die.offsetWidth; die.className = "die landed";
+  S.roll = r;
+  S.phase = validLanes(S.turn).length ? "choose" : "stuck";
+  if (S.phase === "stuck") sfx.fail();
+  busy = false;
+  update(); setStatus();
+}
+function doPass() {
+  if (!S || S.phase !== "stuck") return;
+  addLog(`${nameTag(S.turn)} sacó ${S.roll} y perdió el turno.`);
+  endTurn();
+}
+
+function endTurn(msg) {
+  S.turn = 1 - S.turn; S.roll = null; S.phase = "roll";
+  die.className = "die idle";
+  update(); setStatus(msg);
+  if (NET.on && canAct(S.turn)) sfx.join();
+}
+
+function centerOf(el) { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
+
+async function doFire(p, l) {
+  if (!S || S.phase !== "choose" || S.turn !== p || !canFire(p, l)) { busy = false; return; }
+  busy = true; S.phase = "anim";
+  const s = S.slots[p][l], from = s.m, to = from + S.roll;
+  const L = lanes[l], m = L.missiles[p], cells = L.cells[p];
+  const dir = p === 0 ? 1 : -1;
+  update(); setStatus();
+  cells.forEach((c, i) => c.classList.toggle("aim", i === to - 1));
+  sfx.launch();
+  if (from === 0) {
+    m.style.transition = "none"; m.style.setProperty("--k", .2); m.classList.remove("off");
+    void m.offsetWidth; m.style.transition = "";
+    await sleep(80);
+  }
+  for (let k = from + 1; k <= to; k++) {
+    m.style.setProperty("--k", k);
+    await sleep(reduced ? 30 : 190);
+    cells[k - 1].classList.add("passed");
+    sfx.step();
+    const c = centerOf(m); trail(c.x - dir * 10, c.y, dir);
+  }
+  s.m = to;
+  const shipName = `<b>${SHIP_NAMES[s.id]}</b>`;
+
+  if (to === N) {
+    m.style.setProperty("--k", N + .9);
+    await sleep(160);
+    m.classList.add("off");
+    const target = L.docks[1 - p];
+    const victim = S.slots[1 - p][l];
+    const c = centerOf(target);
+    explode(c.x, c.y);
+    sfx.boom();
+    if (navigator.vibrate && NET.on && NET.me === 1 - p) { try { navigator.vibrate([120, 60, 220]); } catch {} }
+    board.classList.remove("shake"); void board.offsetWidth; board.classList.add("shake");
+    const fl = $("flash"); fl.classList.remove("go"); void fl.offsetWidth; fl.classList.add("go");
+    await sleep(260);
+    S.slots[1 - p][l] = { wreck: true };
+    s.m = 0;
+    addLog(`${nameTag(p)} hundió a ${SHIP_NAMES[victim.id]} de ${nameTag(1 - p)} desde ${shipName} con un ${S.roll} exacto.`);
+    update();
+    await sleep(700);
+    if (!alive(1 - p)) { gameOver(p); busy = false; return; }
+    const moves = rebalance();
+    if (moves.length) await animateMoves(moves);
+    busy = false;
+    endTurn();
+    return;
+  }
+
+  addLog(`${nameTag(p)} disparó desde ${shipName}: misil en la casilla ${to} de ${N}.`);
+  await sleep(250);
+  busy = false;
+  endTurn();
+}
+
+async function animateMoves(moves) {
+  const before = moves.map(mv => ({ mv, el: shipEls[mv.p][mv.id], r: shipEls[mv.p][mv.id].getBoundingClientRect() }));
+  update();
+  sfx.sail();
+  for (const b of before) {
+    const r2 = b.el.getBoundingClientRect();
+    const dy = b.r.top - r2.top, dx = b.r.left - r2.left;
+    b.el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0,0)" }], { duration: reduced ? 1 : 900, easing: "cubic-bezier(.45,0,.2,1)" });
+    addLog(`${nameTag(b.mv.p)}: ${SHIP_NAMES[b.mv.id]} se quedó sin blanco y navegó al ${LANE_NAMES[b.mv.to].toLowerCase()}.`);
+  }
+  await sleep(reduced ? 50 : 950);
+}
+
+function gameOver(p) {
+  S.over = p; S.phase = "over";
+  update(); setStatus();
+  sfx.win();
+  const c = centerOf(board);
+  if (!reduced) [0, 250, 500].forEach((t, i) => setTimeout(() => explode(c.x + (i - 1) * 90, c.y - 40), t));
+  setTimeout(() => {
+    if (!S || S.over !== p) return;
+    $("overSub").textContent = NET.on ? (NET.me === p ? "¡Ganaste!" : "Perdiste") : "Victoria";
+    $("overName").textContent = S.names[p];
+    $("overName").style.color = p ? "var(--p1)" : "var(--p0)";
+    $("overTxt").textContent = `Hundió las 3 naves de ${S.names[1 - p]}. Le quedaron ${alive(p)} a flote.`;
+    $("againBtn").disabled = false;
+    $("namesBtn").textContent = NET.on ? "Salir al menú" : "Cambiar nombres";
+    $("over").hidden = false;
+  }, 1100);
+}
+function doAgain() {
+  if (!S || S.over == null) return;
+  $("over").hidden = true;
+  const loser = 1 - S.over;
+  newGame(S.names.slice(), loser);
+  addLog(`Revancha. Empieza ${nameTag(loser)}.`);
+}
+
+// ---------- Red: emparejar con códigos ----------
+const ICE = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }];
+const PREFIX = "BATALLA-";
+function toB64(bytes) { let s = ""; bytes.forEach(b => s += String.fromCharCode(b)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+function fromB64(str) { const s = atob(str.replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(s, c => c.charCodeAt(0)); }
+async function pack(desc) {
+  const json = JSON.stringify({ t: desc.type, s: desc.sdp });
+  if ("CompressionStream" in window) {
+    try {
+      const st = new Blob([json]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+      return PREFIX + "Z" + toB64(new Uint8Array(await new Response(st).arrayBuffer())) + ".";
+    } catch {}
+  }
+  return PREFIX + "J" + toB64(new TextEncoder().encode(json)) + ".";
+}
+async function unpack(text) {
+  const m = String(text).match(/BATALLA-([ZJ])([A-Za-z0-9_-]+)/);
+  if (!m) throw new Error("codigo");
+  let json;
+  if (m[1] === "Z") {
+    const st = new Blob([fromB64(m[2])]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    json = await new Response(st).text();
+  } else json = new TextDecoder().decode(fromB64(m[2]));
+  const o = JSON.parse(json);
+  return { type: o.t, sdp: o.s };
+}
+function waitIce(pc) {
+  return new Promise(res => {
+    if (pc.iceGatheringState === "complete") return res();
+    const t = setTimeout(res, 5000);
+    pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); res(); } });
+  });
+}
+function netMsg(id, html, cls = "") { const e = $(id); e.className = "netmsg " + cls; e.innerHTML = html; }
+function closeNet() {
+  clearTimeout(NET.connectTimer);
+  const { pc, ch } = NET;
+  NET.on = false; NET.me = null; NET.pc = null; NET.ch = null;
+  try { ch && (ch.onclose = null); ch && ch.close(); } catch {}
+  try { pc && pc.close(); } catch {}
+  $("netPill").hidden = true;
+}
+function send(msg) {
+  if (!NET.on || !NET.ch || NET.ch.readyState !== "open") return;
+  try { NET.ch.send(JSON.stringify(msg)); } catch {}
+}
+function newPeer(msgId) {
+  closeNet();
+  if (!("RTCPeerConnection" in window)) { netMsg(msgId, "Este navegador no permite jugar en red. Prueba con Chrome o Safari actualizados.", "err"); return null; }
+  const pc = new RTCPeerConnection({ iceServers: ICE });
+  NET.pc = pc;
+  pc.addEventListener("connectionstatechange", () => {
+    if (pc !== NET.pc) return;
+    if (pc.connectionState === "failed") netMsg(msgId, "No se pudo conectar. Revisen que los dos estén en el mismo WiFi y vuelvan a crear la partida.", "err");
+  });
+  return pc;
+}
+function wireChannel(ch, role, msgId) {
+  NET.ch = ch;
+  ch.onopen = () => {
+    clearTimeout(NET.connectTimer);
+    NET.on = true; NET.me = role === "host" ? 0 : 1;
+    $("netPill").hidden = false; $("netPill").className = "netpill"; $("netPill").textContent = "En red";
+    netMsg(msgId, "¡Conectados! Preparando la batalla…", "ok");
+    sfx.join();
+    ch.send(JSON.stringify({ t: "hello", name: NET.myName }));
+  };
+  ch.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } onNet(m); };
+  ch.onclose = () => {
+    if (NET.ch !== ch) return;
+    const rival = S && NET.me != null ? S.names[1 - NET.me] : "tu rival";
+    closeNet();
+    $("over").hidden = true;
+    openSetup(`Se cortó la conexión con ${rival}. Vuelvan a crear la partida para seguir jugando.`);
+  };
+}
+function onNet(m) {
+  if (m.t === "hello") {
+    if (NET.me === 0) {
+      const names = [NET.myName, String(m.name || "Jugador 2").slice(0, 18)];
+      send({ t: "start", names });
+      startOnline(names);
+    }
+  } else if (m.t === "start" && NET.me === 1) {
+    startOnline([String(m.names[0]).slice(0, 18), String(m.names[1]).slice(0, 18)]);
+  } else if (m.t === "roll" && S && !canAct(S.turn)) {
+    const v = Math.min(6, Math.max(1, m.v | 0));
+    enqueue(() => doRoll(v));
+  } else if (m.t === "fire" && S && !canAct(S.turn)) {
+    const l = Math.min(2, Math.max(0, m.l | 0)), p = S.turn;
+    enqueue(() => doFire(p, l));
+  } else if (m.t === "pass" && S && !canAct(S.turn)) {
+    enqueue(doPass);
+  } else if (m.t === "again") {
+    enqueue(doAgain);
+  }
+}
+function startOnline(names) {
+  $("setup").hidden = true; $("over").hidden = true;
+  queue = Promise.resolve(); busy = false;
+  newGame(names, 0);
+  addLog(`Conectados en red. ${nameTag(0)} contra ${nameTag(1)}. Empieza ${nameTag(0)}.`);
+  keepAwake();
+}
+async function keepAwake() { try { await navigator.wakeLock?.request("screen"); } catch {} }
+
+async function hostCreate() {
+  NET.myName = $("hostName").value.trim() || "Jugador 1";
+  store.set("bm-n0", NET.myName);
+  const pc = newPeer("hostMsg"); if (!pc) return;
+  $("hostGen").disabled = true;
+  netMsg("hostMsg", `<span class="spin"></span>Creando código…`);
+  try {
+    wireChannel(pc.createDataChannel("juego", { ordered: true }), "host", "hostMsg");
+    await pc.setLocalDescription(await pc.createOffer());
+    await waitIce(pc);
+    $("hostCode").value = await pack(pc.localDescription);
+    $("hostReply").value = "";
+    $("hostStep2").hidden = false;
+    netMsg("hostMsg", "No cierres esta página mientras esperas la respuesta.");
+  } catch (e) {
+    netMsg("hostMsg", "No se pudo crear la partida en este navegador.", "err");
+  }
+  $("hostGen").disabled = false;
+  $("hostGen").textContent = "Crear otro código";
+}
+async function hostConnect() {
+  const pc = NET.pc;
+  if (!pc) { netMsg("hostMsg", "Primero toca Crear partida.", "err"); return; }
+  let desc;
+  try { desc = await unpack($("hostReply").value); } catch { netMsg("hostMsg", "Ese código no es válido. Pega el código de respuesta completo que te envió tu rival.", "err"); return; }
+  if (desc.type !== "answer") { netMsg("hostMsg", "Ese es un código de partida, no de respuesta. Pega el que te devolvió tu rival.", "err"); return; }
+  try { await pc.setRemoteDescription(desc); }
+  catch { netMsg("hostMsg", "Esa respuesta no corresponde a este código. Toca Crear otro código y vuelvan a intentarlo.", "err"); return; }
+  netMsg("hostMsg", `<span class="spin"></span>Conectando…`);
+  NET.connectTimer = setTimeout(() => {
+    if (!NET.on) netMsg("hostMsg", "No se pudo conectar. Revisen que los dos estén en el mismo WiFi y prueben con un código nuevo.", "err");
+  }, 20000);
+}
+async function joinGame() {
+  NET.myName = $("joinName").value.trim() || "Jugador 2";
+  store.set("bm-n1", NET.myName);
+  let desc;
+  try { desc = await unpack($("joinCode").value); } catch { netMsg("joinMsg", "Ese código no es válido. Pega el código completo que te enviaron.", "err"); return; }
+  if (desc.type !== "offer") { netMsg("joinMsg", "Ese es un código de respuesta. Necesitas el código de partida de quien la creó.", "err"); return; }
+  const pc = newPeer("joinMsg"); if (!pc) return;
+  $("joinGen").disabled = true;
+  netMsg("joinMsg", `<span class="spin"></span>Preparando respuesta…`);
+  try {
+    pc.addEventListener("datachannel", e => wireChannel(e.channel, "guest", "joinMsg"));
+    await pc.setRemoteDescription(desc);
+    await pc.setLocalDescription(await pc.createAnswer());
+    await waitIce(pc);
+    $("joinReply").value = await pack(pc.localDescription);
+    $("joinStep2").hidden = false;
+    netMsg("joinMsg", `<span class="spin"></span>Esperando que tu rival pegue la respuesta. No cierres esta página.`);
+    NET.connectTimer = setTimeout(() => {
+      if (!NET.on) netMsg("joinMsg", "Todavía no hay conexión. Si tu rival ya pegó la respuesta, revisen que estén en el mismo WiFi y empiecen de nuevo.", "err");
+    }, 90000);
+  } catch {
+    netMsg("joinMsg", "No se pudo usar ese código. Pide uno nuevo a tu rival.", "err");
+  }
+  $("joinGen").disabled = false;
+}
+async function copyCode(id, btn) {
+  const ta = $(id);
+  try { await navigator.clipboard.writeText(ta.value); }
+  catch { ta.focus(); ta.select(); try { document.execCommand("copy"); } catch {} }
+  const t = btn.textContent; btn.textContent = "Copiado"; setTimeout(() => btn.textContent = t, 1500);
+}
+async function shareCode(id) {
+  const text = $(id).value;
+  try { await navigator.share({ text }); } catch {}
+}
+
+// ---------- UI wiring ----------
+$("rollBtn").addEventListener("click", rollClick);
+$("passBtn").addEventListener("click", passClick);
+$("muteBtn").addEventListener("click", () => { muted = !muted; $("muteBtn").textContent = "Sonido: " + (muted ? "no" : "sí"); });
+$("newBtn").addEventListener("click", () => { if (NET.on) closeNet(); openSetup(); });
+$("namesBtn").addEventListener("click", () => { $("over").hidden = true; if (NET.on) closeNet(); openSetup(); });
+$("againBtn").addEventListener("click", () => { send({ t: "again" }); enqueue(doAgain); });
+$("hostGen").addEventListener("click", hostCreate);
+$("hostConnect").addEventListener("click", hostConnect);
+$("joinGen").addEventListener("click", joinGame);
+$("hostCopy").addEventListener("click", e => copyCode("hostCode", e.currentTarget));
+$("joinCopy").addEventListener("click", e => copyCode("joinReply", e.currentTarget));
+$("hostShare").addEventListener("click", () => shareCode("hostCode"));
+$("joinShare").addEventListener("click", () => shareCode("joinReply"));
+if (!navigator.share) { $("hostShare").hidden = true; $("joinShare").hidden = true; }
+
+function setMode(mode) {
+  document.querySelectorAll(".mode").forEach(b => b.classList.toggle("on", b.dataset.mode === mode));
+  $("paneLocal").hidden = mode !== "local";
+  $("paneHost").hidden = mode !== "host";
+  $("paneJoin").hidden = mode !== "join";
+}
+document.querySelectorAll(".mode").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
+
+function openSetup(note) {
+  $("setupNote").textContent = note || "Tres naves por bando, 11 casillas hasta el rival. Hay que acertar con el número exacto.";
+  $("setupNote").style.color = note ? "var(--danger)" : "";
+  const n0 = store.get("bm-n0") || "", n1 = store.get("bm-n1") || "";
+  $("in0").value = S && !NET.on ? S.names[0] : n0;
+  $("in1").value = S && !NET.on ? S.names[1] : n1;
+  $("hostName").value = n0; $("joinName").value = n1;
+  $("hostStep2").hidden = true; $("joinStep2").hidden = true;
+  $("hostGen").textContent = "Crear partida";
+  $("joinCode").value = "";
+  netMsg("hostMsg", ""); netMsg("joinMsg", "");
+  $("setup").hidden = false;
+}
+$("paneLocal").addEventListener("submit", e => {
+  e.preventDefault();
+  closeNet();
+  const n0 = $("in0").value.trim() || "Jugador 1";
+  const n1 = $("in1").value.trim() || "Jugador 2";
+  store.set("bm-n0", n0); store.set("bm-n1", n1);
+  $("setup").hidden = true;
+  audio();
+  queue = Promise.resolve(); busy = false;
+  newGame([n0, n1], 0);
+  addLog(`Comienza la batalla. Empieza ${nameTag(0)}.`);
+});
+document.addEventListener("keydown", e => {
+  if (["INPUT", "TEXTAREA"].includes(e.target.tagName)) return;
+  if ((e.key === " " || e.key === "Enter") && S && S.phase === "roll" && document.activeElement === document.body) { e.preventDefault(); rollClick(); }
+  if (S && S.phase === "choose" && ["1", "2", "3"].includes(e.key)) fireClick(S.turn, +e.key - 1);
+});
+
+// ---------- Inicio: tablero de ejemplo detrás del menú ----------
+buildBoard();
+newGame([store.get("bm-n0") || "Jugador 1", store.get("bm-n1") || "Jugador 2"], 0);
+S.slots[0][0].m = 4; S.slots[1][1].m = 7; S.slots[0][2].m = 9;
+update();
+openSetup();
+})();
+</script>
+</body>
+</html>
