@@ -12,3 +12,7 @@ Juego por turnos para dos jugadores, en el navegador. Escuadrón azul contra esc
 - **En red:** cada uno en su celular. Uno toca *Crear en red* y envía el código; el otro toca *Unirse*, pega el código y devuelve la respuesta. La conexión es directa entre navegadores (WebRTC), sin servidor.
 
 Todo el juego está en `index.html`: no necesita instalación ni dependencias.
+
+## Créditos
+
+Gráficos 3D con [three.js](https://threejs.org) r128 (licencia MIT), incluido en `assets/three.min.js`.
