@@ -1,6 +1,10 @@
 # Batalla de Misiles
 
-Juego por turnos para dos jugadores, en el navegador. Cada jugador tiene 3 naves y 11 casillas hasta la nave rival. Se lanza un dado y se elige desde qué nave disparar: el misil avanza lo que marca el dado y solo hunde la nave rival si llega exacto a la casilla 11.
+![Batalla de Misiles](assets/portada.jpg)
+
+**Jugar:** https://claddagh0.github.io/batalla-de-misiles/
+
+Juego por turnos para dos jugadores, en el navegador. Escuadrón azul contra escuadrón rojo: 3 cazas por lado en duelos 1 vs 1, con 11 casillas hasta el rival. Se lanza un dado y se elige desde qué caza disparar: el misil avanza lo que marca el dado y solo derriba al rival si llega exacto a la casilla 11.
 
 ## Cómo jugar
 

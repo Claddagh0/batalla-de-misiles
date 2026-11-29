@@ -4,314 +4,342 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Batalla de Misiles</title>
-<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Duelo aéreo por turnos para dos jugadores: 3 cazas por escuadrón, dado y misiles que deben llegar exactos al blanco.">
+<meta name="theme-color" content="#070c1d">
+<meta property="og:title" content="Batalla de Misiles">
+<meta property="og:description" content="3 vs 3 en duelos 1 vs 1. Lanza el dado, fija el blanco y derriba al escuadrón rival.">
+<meta property="og:image" content="https://claddagh0.github.io/batalla-de-misiles/assets/portada.jpg">
+<meta property="og:type" content="website">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Russo+One&family=Rajdhani:wght@500;600;700&display=swap">
 <style>
-/* Layout: mesa de ploteo naval — dos flotas enfrentadas, 3 carriles de 11 casillas, consola de dado abajo */
+/* Layout: HUD de combate aéreo — marcador estilo juego de pelea arriba, 3 duelos 1vs1 en el centro, consola de dado abajo, cielo de atardecer detrás */
 :root {
-  --sea: #0d2230;
-  --sea-2: #12303f;
-  --grid: #21465a;
-  --ink: #e7eff3;
-  --muted: #8eabb9;
-  --p0: #ff7d5c;
-  --p0-dim: #7a3b2c;
-  --p1: #45d3c7;
-  --p1-dim: #1f6660;
-  --gold: #f3c14b;
-  --danger: #ff5a4e;
-  --display: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
-  --body: "Barlow", "Segoe UI", system-ui, sans-serif;
-  --dock: clamp(46px, 10vw, 88px);
+  --night: #070c1d;
+  --glass: rgba(9, 16, 38, .74);
+  --glass-2: rgba(16, 26, 58, .82);
+  --line: rgba(140, 170, 230, .22);
+  --ink: #eaf1ff;
+  --muted: #8d9cc0;
+  --blue: #2fb4ff;
+  --blue-hi: #8fe0ff;
+  --red: #ff4b2b;
+  --red-hi: #ffa24a;
+  --amber: #ffc23d;
+  --jet: #263048;
+  --jet-hi: #3c4968;
+  --title: "Russo One", "Arial Black", Impact, system-ui, sans-serif;
+  --body: "Rajdhani", "Segoe UI", system-ui, sans-serif;
+  --dock: clamp(54px, 12vw, 104px);
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { min-height: 100%; }
 body {
-  margin: 0;
-  background:
-    radial-gradient(ellipse at 50% 0%, #17394b 0%, transparent 60%),
-    var(--sea);
-  color: var(--ink);
-  font-family: var(--body);
-  font-size: 15px;
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px));
-  padding-block: 16px 32px;
+  margin: 0; color: var(--ink); background: var(--night);
+  font: 600 16px/1.3 var(--body);
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+  padding-block: 14px 32px;
   -webkit-tap-highlight-color: transparent;
+  overflow-x: hidden;
 }
-.wrap { max-width: 920px; margin: 0 auto; display: grid; gap: 14px; }
+.t0 { --c: var(--blue); --c-hi: var(--blue-hi); }
+.t1 { --c: var(--red); --c-hi: var(--red-hi); }
+body[data-turn="0"] .console { --c: var(--blue); --c-hi: var(--blue-hi); }
+body[data-turn="1"] .console { --c: var(--red); --c-hi: var(--red-hi); }
 
-/* ---------- Header ---------- */
-header.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-h1 {
-  font-family: var(--display); font-weight: 700; font-size: clamp(20px, 4vw, 28px);
-  letter-spacing: .04em; text-transform: uppercase; margin: 0; line-height: 1;
-}
-h1 span { color: var(--gold); }
-.tools { display: flex; gap: 8px; }
-.ghost {
-  font: 600 12px/1 var(--display); letter-spacing: .08em; text-transform: uppercase;
-  color: var(--muted); background: transparent; border: 1px solid var(--grid);
-  padding: 8px 12px; border-radius: 6px; cursor: pointer;
-}
-.ghost:hover { color: var(--ink); border-color: var(--muted); }
-button:focus-visible, .dock:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-
-/* ---------- Player plates ---------- */
-.plates { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.plate {
-  --c: var(--p0);
-  border: 1px solid var(--grid); border-radius: 8px; padding: 10px 12px;
-  display: grid; gap: 6px; background: var(--sea-2);
-  transition: border-color .25s, box-shadow .25s;
-  min-width: 0;
-}
-.plate.p1 { --c: var(--p1); text-align: right; }
-.plate.active { border-color: var(--c); box-shadow: 0 0 0 1px var(--c), 0 0 24px -6px var(--c); }
-.plate .lbl { font: 600 11px/1 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
-.plate.active .lbl { color: var(--c); }
-.plate .name { font: 700 clamp(16px, 3.4vw, 22px)/1.1 var(--display); color: var(--c); overflow-wrap: anywhere; }
-.fleet { display: flex; gap: 5px; }
-.plate.p1 .fleet { justify-content: flex-end; }
-.fleet i { width: 18px; height: 7px; border-radius: 1px 4px 4px 1px; background: var(--c); display: block; }
-.plate.p1 .fleet i { border-radius: 4px 1px 1px 4px; }
-.fleet i.dead { background: transparent; border: 1px dashed var(--muted); opacity: .6; }
-
-/* ---------- Board ---------- */
-.board {
-  position: relative; border: 1px solid var(--grid); border-radius: 10px;
+/* ---------- Cielo ---------- */
+.sky { position: fixed; inset: 0; z-index: -2; pointer-events: none;
   background:
-    linear-gradient(var(--sea-2), var(--sea-2)) padding-box;
-  padding: 12px 10px; display: grid; gap: 12px;
+    radial-gradient(ellipse 70% 38% at 50% 100%, rgba(255, 150, 60, .55), transparent 70%),
+    radial-gradient(ellipse 50% 60% at 0% 40%, rgba(47, 180, 255, .16), transparent 70%),
+    radial-gradient(ellipse 50% 60% at 100% 40%, rgba(255, 75, 43, .16), transparent 70%),
+    linear-gradient(180deg, #060a1a 0%, #0d1634 38%, #23204a 62%, #5a2c45 80%, #b1543a 93%, #e98a3e 100%);
 }
+.sky::after { content: ""; position: absolute; inset: 0;
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 1px, transparent 1px 3px);
+}
+canvas#skyfx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+
+.wrap { max-width: 960px; margin: 0 auto; display: grid; gap: 14px; }
+
+/* ---------- Título ---------- */
+header.top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+h1 { margin: 0; font: 400 clamp(24px, 5.6vw, 40px)/.92 var(--title); font-style: italic; letter-spacing: .01em; text-transform: uppercase; display: flex; gap: .28em; align-items: baseline; flex-wrap: wrap; }
+h1 .a { background: linear-gradient(180deg, #fff1e0 0%, #ff8a5c 35%, #e5231b 60%, #8e0f12 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 10px rgba(255, 60, 40, .55)) drop-shadow(0 2px 0 #3a0608); }
+h1 .b { background: linear-gradient(180deg, #ffffff 0%, #8fe0ff 35%, #1c8cff 62%, #0b3f9e 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 10px rgba(47, 160, 255, .6)) drop-shadow(0 2px 0 #041a44); }
+h1 small { font-size: .42em; color: var(--ink); font-style: normal; letter-spacing: .12em; opacity: .85; -webkit-text-fill-color: var(--ink); }
+.tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.ghost {
+  font: 700 13px/1 var(--body); letter-spacing: .14em; text-transform: uppercase;
+  color: var(--ink); background: rgba(255,255,255,.04); border: 1px solid var(--line);
+  padding: 9px 13px; cursor: pointer;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+.ghost:hover { background: rgba(255,255,255,.1); }
+button:focus-visible, .dock:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.netpill { font: 700 12px/1 var(--body); letter-spacing: .14em; text-transform: uppercase; color: #7dffb0; border: 1px solid rgba(125,255,176,.4); padding: 7px 10px; display: inline-flex; align-items: center; gap: 6px; background: rgba(0,0,0,.25); }
+.netpill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; animation: blink 1.4s infinite; }
+@keyframes blink { 50% { opacity: .3; } }
+
+/* ---------- Marcador estilo pelea ---------- */
+.plates { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 8px; align-items: center; }
+.plate {
+  position: relative; display: grid; gap: 6px; padding: 10px 14px 12px; min-width: 0;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--c) 30%, transparent), rgba(9,16,38,.7) 70%);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+  transition: filter .3s;
+}
+.plate.t1 { text-align: right; background: linear-gradient(260deg, color-mix(in srgb, var(--c) 30%, transparent), rgba(9,16,38,.7) 70%); clip-path: polygon(0 0, 100% 0, 100% 100%, 14px 100%); }
+.plate::after { content: ""; position: absolute; inset: 0; border-top: 2px solid var(--c); pointer-events: none; }
+.plate:not(.active) { filter: saturate(.55) brightness(.8); }
+.plate.active { filter: none; }
+.plate .lbl { font: 700 11px/1 var(--body); letter-spacing: .2em; text-transform: uppercase; color: var(--c-hi); display: flex; gap: 8px; align-items: center; }
+.plate.t1 .lbl { justify-content: flex-end; }
+.plate .turnchip { display: none; background: var(--c); color: #fff; padding: 3px 6px; letter-spacing: .14em; font-size: 10px; animation: blink 1s infinite; }
+.plate.active .turnchip { display: inline-block; }
+.plate .name { font: 400 clamp(17px, 4vw, 26px)/1.05 var(--title); font-style: italic; text-transform: uppercase; color: #fff; text-shadow: 0 0 12px var(--c); overflow-wrap: anywhere; }
+.fleet { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.fleet i { height: 9px; display: block; background: linear-gradient(180deg, var(--c-hi), var(--c)); box-shadow: 0 0 10px color-mix(in srgb, var(--c) 70%, transparent); transform: skewX(-20deg); transition: background .4s, box-shadow .4s; }
+.plate.t1 .fleet i { transform: skewX(20deg); }
+.fleet i.dead { background: rgba(255,255,255,.08); box-shadow: none; }
+.vs { font: 400 clamp(22px, 5vw, 34px)/1 var(--title); font-style: italic; background: linear-gradient(90deg, var(--blue-hi), #fff 50%, var(--red-hi)); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 8px rgba(255,255,255,.4)); padding: 0 2px; }
+
+/* ---------- Tablero / HUD ---------- */
+.hud { position: relative; background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.hud::before, .hud::after { content: ""; position: absolute; width: 18px; height: 18px; pointer-events: none; border: 2px solid var(--amber); opacity: .8; }
+.hud::before { top: -2px; left: -2px; border-right: 0; border-bottom: 0; }
+.hud::after { bottom: -2px; right: -2px; border-left: 0; border-top: 0; }
+.board { padding: 12px 8px; display: grid; gap: 10px; }
 .board.shake { animation: shake .5s cubic-bezier(.36,.07,.19,.97); }
 @keyframes shake {
   10%, 90% { transform: translate(-1px, 1px); }
   20%, 80% { transform: translate(3px, -2px); }
-  30%, 50%, 70% { transform: translate(-5px, 2px); }
-  40%, 60% { transform: translate(5px, -1px); }
+  30%, 50%, 70% { transform: translate(-6px, 2px); }
+  40%, 60% { transform: translate(6px, -1px); }
 }
 .lane { display: grid; grid-template-columns: var(--dock) minmax(0, 1fr) var(--dock); gap: 6px; align-items: center; }
-.lane-tag {
-  grid-column: 1 / -1; font: 600 10px/1 var(--display); letter-spacing: .18em;
-  text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 8px;
-}
-.lane-tag::before, .lane-tag::after { content: ""; flex: 1; height: 1px; background: var(--grid); }
+.lane-tag { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto auto auto 1fr; gap: 8px; align-items: center; font: 700 11px/1 var(--body); letter-spacing: .24em; text-transform: uppercase; color: var(--muted); }
+.lane-tag::before { content: ""; height: 1px; background: linear-gradient(90deg, transparent, var(--blue)); }
+.lane-tag::after { content: ""; height: 1px; background: linear-gradient(90deg, var(--red), transparent); }
+.lane-tag em { font: 400 12px/1 var(--title); font-style: italic; color: var(--ink); letter-spacing: .04em; background: linear-gradient(90deg, var(--blue), var(--red)); padding: 3px 6px; }
+.lane-tag b { width: 6px; height: 6px; background: var(--blue); transform: rotate(45deg); }
+.lane-tag b + em + b { background: var(--red); }
 
-.dock {
-  position: relative; height: 58px; border-radius: 8px; border: 1px dashed transparent;
-  display: grid; place-items: center; background: none; padding: 0; color: inherit;
+.dock { position: relative; height: 64px; display: grid; place-items: center; background: none; border: 0; padding: 0; color: inherit; }
+.dock::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 18%, transparent), color-mix(in srgb, var(--c) 4%, transparent));
+  border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
 }
-.dock.empty { border-color: var(--grid); }
-.dock.can { cursor: pointer; border-color: var(--c); border-style: solid; background: color-mix(in srgb, var(--c) 12%, transparent); animation: pulse 1.2s ease-in-out infinite; }
-.dock.cant { opacity: .45; }
-@keyframes pulse { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 25%, transparent); } }
-.dock .badge {
-  position: absolute; top: -9px; left: 50%; transform: translateX(-50%);
-  font: 700 11px/1 var(--display); background: var(--c); color: var(--sea);
-  padding: 3px 6px; border-radius: 4px; white-space: nowrap; pointer-events: none;
-}
-.dock .badge.no { background: var(--grid); color: var(--muted); }
-.p0s { --c: var(--p0); }
-.p1s { --c: var(--p1); }
+.dock.empty::before { background: none; border-style: dashed; opacity: .4; }
+.dock.can { cursor: pointer; }
+.dock.can::before { border-color: var(--c-hi); box-shadow: inset 0 0 18px color-mix(in srgb, var(--c) 50%, transparent); }
+.dock.can::after { content: ""; position: absolute; width: 58px; height: 58px; left: 50%; top: 50%; margin: -29px 0 0 -29px; border-radius: 50%; pointer-events: none;
+  border: 2px dashed var(--c-hi); animation: reticle 2.2s linear infinite; opacity: .85; }
+@keyframes reticle { from { transform: rotate(0) scale(1); } 50% { transform: rotate(180deg) scale(.86); } to { transform: rotate(360deg) scale(1); } }
+.dock.cant { opacity: .4; }
+.dock .badge { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); z-index: 3;
+  font: 700 12px/1 var(--body); letter-spacing: .08em; background: var(--c); color: #fff; padding: 4px 7px; white-space: nowrap; pointer-events: none;
+  box-shadow: 0 0 12px var(--c); clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+.dock .badge.hit { background: var(--amber); color: #2a1500; box-shadow: 0 0 14px var(--amber); animation: blink .6s infinite; }
+.dock .badge.no { background: #2a3350; color: var(--muted); box-shadow: none; }
 
-.ship { width: 100%; display: grid; justify-items: center; gap: 2px; color: var(--c); pointer-events: none; }
-.ship svg { width: 92%; height: auto; display: block; filter: drop-shadow(0 2px 6px color-mix(in srgb, var(--c) 40%, transparent)); }
-.ship.flip svg { transform: scaleX(-1); }
-.ship small { font: 600 10px/1 var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
-.wreck { width: 92%; color: #4a5a63; display: grid; justify-items: center; gap: 2px; pointer-events: none; }
+.ship { position: relative; z-index: 1; width: 100%; display: grid; justify-items: center; gap: 1px; color: var(--c); pointer-events: none; }
+.ship svg { width: 94%; height: auto; display: block; overflow: visible; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--c) 70%, transparent)); }
+.ship.flip svg, .wreck.flip svg { transform: scaleX(-1); }
+.ship small, .wreck small { font: 700 10px/1 var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--c-hi); }
+.jb { fill: var(--jet); stroke: currentColor; stroke-width: 1.1; stroke-linejoin: round; }
+.jw { fill: var(--jet-hi); stroke: currentColor; stroke-width: 1; stroke-linejoin: round; }
+.jc { fill: #bfe9ff; opacity: .9; }
+.jm { fill: currentColor; }
+.jf { fill: var(--c-hi); transform-origin: 0 20px; animation: thrust .09s infinite alternate; }
+.jf2 { fill: #fff; opacity: .9; transform-origin: 0 20px; animation: thrust .07s infinite alternate-reverse; }
+@keyframes thrust { to { transform: scaleX(.6); } }
+.wreck { position: relative; z-index: 1; width: 94%; display: grid; justify-items: center; gap: 1px; pointer-events: none; }
 .wreck svg { width: 100%; display: block; }
-.wreck.flip svg { transform: scaleX(-1); }
-.wreck small { font: 600 10px/1 var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--danger); opacity: .8; }
-.smoke { position: absolute; left: 50%; top: 4px; width: 8px; height: 8px; pointer-events: none; }
-.smoke b { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: #6d7c84; opacity: 0; animation: puff 2.4s infinite ease-out; }
+.wreck .wb { fill: #2a2f3c; stroke: #59607a; stroke-width: 1; }
+.wreck .wf { fill: #ff7a2a; animation: fire .3s infinite alternate; transform-origin: center bottom; transform-box: fill-box; }
+@keyframes fire { to { transform: scaleY(.6); opacity: .7; } }
+.wreck small { color: #ff6b5a; }
+.smoke { position: absolute; left: 50%; top: 10px; width: 8px; height: 8px; pointer-events: none; z-index: 2; }
+.smoke b { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: #5b6273; opacity: 0; animation: puff 2.4s infinite ease-out; }
 .smoke b:nth-child(2) { animation-delay: .8s; }
 .smoke b:nth-child(3) { animation-delay: 1.6s; }
-@keyframes puff { 0% { transform: translate(0,0) scale(.5); opacity: .55; } 100% { transform: translate(6px,-26px) scale(2.2); opacity: 0; } }
+@keyframes puff { 0% { transform: translate(0,0) scale(.5); opacity: .6; } 100% { transform: translate(6px,-28px) scale(2.4); opacity: 0; } }
 
-.tracks { display: grid; gap: 4px; min-width: 0; }
+.tracks { display: grid; gap: 5px; min-width: 0; }
 .track { position: relative; display: grid; grid-template-columns: repeat(11, 1fr); gap: 2px; height: 24px; }
-.track.t1 { transform: scaleX(-1); }
-.cell {
-  border-radius: 3px; background: color-mix(in srgb, var(--c) 7%, var(--sea));
-  border: 1px solid color-mix(in srgb, var(--c) 18%, var(--grid));
-  display: grid; place-items: center; font: 500 9px/1 var(--display); color: var(--muted);
-  transition: background .2s, border-color .2s;
-}
-.track.t1 .cell span { transform: scaleX(-1); }
-.cell:last-child { border-color: color-mix(in srgb, var(--c) 45%, var(--grid)); }
-.cell.passed { background: color-mix(in srgb, var(--c) 22%, var(--sea)); }
-.cell.aim { background: color-mix(in srgb, var(--c) 55%, var(--sea)); border-color: var(--c); color: var(--sea); font-weight: 700; }
-.missile {
-  position: absolute; top: 50%; left: calc((var(--k, 0) - .5) / 11 * 100%);
-  width: clamp(16px, 3.4vw, 26px); transform: translate(-50%, -50%);
-  transition: left .17s linear, opacity .2s; color: var(--c); pointer-events: none; z-index: 2;
-  filter: drop-shadow(0 0 4px var(--c));
-}
-.missile svg { display: block; width: 100%; }
+.track.r1 { transform: scaleX(-1); }
+.cell { position: relative; background: color-mix(in srgb, var(--c) 9%, rgba(5,10,26,.6)); border: 1px solid color-mix(in srgb, var(--c) 28%, transparent);
+  display: grid; place-items: center; font: 700 10px/1 var(--body); color: color-mix(in srgb, var(--c-hi) 60%, var(--muted));
+  transform: skewX(-14deg); transition: background .2s, border-color .2s, box-shadow .2s; }
+.track.r1 .cell span { transform: scaleX(-1); }
+.cell:last-child { border-color: var(--c-hi); background: color-mix(in srgb, var(--c) 22%, rgba(5,10,26,.6)); }
+.cell:last-child::after { content: ""; position: absolute; inset: 3px; border: 1px solid var(--c-hi); border-radius: 50%; opacity: .7; }
+.cell.passed { background: color-mix(in srgb, var(--c) 34%, transparent); box-shadow: inset 0 0 6px color-mix(in srgb, var(--c) 60%, transparent); }
+.cell.aim { background: var(--amber); border-color: #fff; color: #2a1500; box-shadow: 0 0 12px var(--amber); animation: blink .5s infinite; }
+.missile { position: absolute; top: 50%; left: calc((var(--k, 0) - .5) / 11 * 100%); width: clamp(22px, 4.6vw, 36px);
+  transform: translate(-50%, -50%); transition: left .17s linear, opacity .2s; pointer-events: none; z-index: 2; color: var(--c);
+  filter: drop-shadow(0 0 5px var(--c)); }
+.missile svg { display: block; width: 100%; overflow: visible; }
 .missile.off { opacity: 0; }
-.missile .flame { animation: flicker .12s infinite alternate; transform-origin: right center; }
-@keyframes flicker { to { transform: scaleX(.55); } }
+.missile .flame { fill: var(--amber); transform-origin: 8px 6px; animation: thrust .08s infinite alternate; }
 
-/* ---------- Console ---------- */
-.console {
-  display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center;
-  border: 1px solid var(--grid); border-radius: 10px; padding: 14px 16px; background: var(--sea-2);
-}
+/* ---------- Consola ---------- */
+.console { --c: var(--blue); --c-hi: var(--blue-hi); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: center; padding: 16px; }
 .die {
-  width: 74px; height: 74px; border-radius: 14px; background: #f7f3ea;
-  box-shadow: inset 0 -5px 0 #d6cfc0, 0 6px 18px rgba(0,0,0,.4);
-  display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
-  padding: 11px; gap: 3px;
+  width: 78px; height: 78px; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); padding: 12px; gap: 3px;
+  background: linear-gradient(145deg, #1d2950, #080e24); border: 2px solid var(--c);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--c) 55%, transparent), inset 0 0 14px color-mix(in srgb, var(--c) 35%, transparent);
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  transition: border-color .3s, box-shadow .3s;
 }
-.die i { border-radius: 50%; background: transparent; margin: 2px; }
-.die i.on { background: #1b2a33; }
-.die.rolling { animation: tumble .5s linear infinite; }
+.die i { border-radius: 50%; margin: 2px; }
+.die i.on { background: #fff; box-shadow: 0 0 8px var(--c-hi), 0 0 2px #fff; }
+.die.rolling { animation: tumble .45s linear infinite; }
 .die.landed { animation: land .35s cubic-bezier(.3,1.6,.5,1); }
-.die.idle { opacity: .35; }
-@keyframes tumble { 0% { transform: rotate(0) scale(1); } 50% { transform: rotate(180deg) scale(.88); } 100% { transform: rotate(360deg) scale(1); } }
-@keyframes land { 0% { transform: scale(1.3); } 100% { transform: scale(1); } }
-.ctrl { display: grid; gap: 10px; min-width: 0; }
-.status { font: 500 16px/1.35 var(--body); min-height: 2.7em; text-wrap: balance; }
-.status b { font-family: var(--display); }
+.die.idle { opacity: .45; }
+@keyframes tumble { 0% { transform: rotate(0) scale(1); } 50% { transform: rotate(180deg) scale(.85); } 100% { transform: rotate(360deg) scale(1); } }
+@keyframes land { 0% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.ctrl { display: grid; gap: 12px; min-width: 0; }
+.status { font: 600 17px/1.3 var(--body); min-height: 2.6em; text-wrap: balance; }
+.status b { font-weight: 700; }
+.status .n { font: 400 1.2em/1 var(--title); color: var(--amber); }
 .row { display: flex; gap: 8px; flex-wrap: wrap; }
 .primary {
-  font: 700 15px/1 var(--display); letter-spacing: .08em; text-transform: uppercase;
-  background: var(--gold); color: #1d1608; border: 0; border-radius: 8px;
-  padding: 13px 20px; cursor: pointer; box-shadow: 0 4px 0 #a37d22;
-  transition: transform .08s, box-shadow .08s, opacity .2s;
+  font: 400 17px/1 var(--title); font-style: italic; letter-spacing: .06em; text-transform: uppercase;
+  background: linear-gradient(180deg, #ffe07a 0%, #ffb21f 55%, #e57b0c 100%); color: #2a1500; border: 0;
+  padding: 15px 26px; cursor: pointer; text-shadow: 0 1px 0 rgba(255,255,255,.4);
+  clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+  box-shadow: 0 0 24px rgba(255, 178, 31, .45);
+  transition: transform .08s, filter .2s, opacity .2s;
 }
-.primary:active { transform: translateY(3px); box-shadow: 0 1px 0 #a37d22; }
-.primary:disabled { opacity: .35; cursor: default; transform: none; box-shadow: 0 4px 0 #a37d22; }
-.primary.alt { background: var(--ink); box-shadow: 0 4px 0 #8a9aa2; }
+.primary:hover { filter: brightness(1.1); }
+.primary:active { transform: scale(.96); }
+.primary:disabled { opacity: .3; cursor: default; transform: none; filter: grayscale(.6); }
+.primary.alt { background: linear-gradient(180deg, #ffffff, #b7c6e6); }
 
-.log { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
-.log li { overflow-wrap: anywhere; }
+.log { margin: 0; padding: 12px 16px; list-style: none; display: grid; gap: 5px; font-size: 14px; color: var(--muted); }
+.log:empty { display: none; }
+.log li { overflow-wrap: anywhere; padding-left: 14px; position: relative; }
+.log li::before { content: "▸"; position: absolute; left: 0; color: var(--amber); }
 .log li:first-child { color: var(--ink); }
-.log .c0 { color: var(--p0); font-weight: 600; }
-.log .c1 { color: var(--p1); font-weight: 600; }
-details.rules { font-size: 14px; color: var(--muted); }
-details.rules summary { cursor: pointer; font: 600 12px/1 var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--ink); padding: 6px 0; }
-details.rules ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; max-width: 65ch; }
+.log .c0 { color: var(--blue-hi); }
+.log .c1 { color: var(--red-hi); }
+details.rules { font-size: 15px; color: var(--muted); padding: 4px 16px; }
+details.rules summary { cursor: pointer; font: 700 13px/1 var(--body); letter-spacing: .2em; text-transform: uppercase; color: var(--ink); padding: 10px 0; }
+details.rules ul { margin: 0 0 12px; padding-left: 18px; display: grid; gap: 5px; max-width: 70ch; font-weight: 500; }
 
-/* ---------- Overlays ---------- */
+/* ---------- Pantallas ---------- */
 .overlay {
-  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
-  background: rgba(6, 16, 23, .78); backdrop-filter: blur(3px);
-  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; overflow-y: auto;
+  background: radial-gradient(ellipse at center, rgba(7, 12, 29, .7), rgba(3, 6, 16, .94));
+  padding: max(14px, env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) max(14px, env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
 }
-.card {
-  width: min(440px, 100%); background: var(--sea-2); border: 1px solid var(--grid);
-  border-radius: 12px; padding: 22px; display: grid; gap: 16px;
-  box-shadow: 0 20px 60px rgba(0,0,0,.5);
-  animation: rise .35s ease-out;
-}
-@keyframes rise { from { transform: translateY(14px); opacity: 0; } }
-.card h2 { margin: 0; font: 700 24px/1.1 var(--display); text-transform: uppercase; letter-spacing: .04em; text-wrap: balance; }
-.card p { margin: 0; color: var(--muted); line-height: 1.45; }
-.field { display: grid; gap: 6px; }
-.field label { font: 600 11px/1 var(--display); letter-spacing: .14em; text-transform: uppercase; }
-.field.f0 label { color: var(--p0); }
-.field.f1 label { color: var(--p1); }
-.field input {
-  font: 500 17px/1 var(--body); color: var(--ink); background: var(--sea);
-  border: 1px solid var(--grid); border-radius: 8px; padding: 12px; width: 100%;
-}
-.field.f0 input:focus { border-color: var(--p0); outline: none; }
-.field.f1 input:focus { border-color: var(--p1); outline: none; }
-.winner { font: 700 clamp(28px, 7vw, 40px)/1.05 var(--display); text-transform: uppercase; }
-
-/* ---------- Modo de juego / red ---------- */
-.overlay { overflow-y: auto; }
-.card { margin-block: auto; }
-.modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--sea); border: 1px solid var(--grid); border-radius: 9px; padding: 4px; }
-.mode { font: 600 12px/1.15 var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: transparent; border: 0; border-radius: 6px; padding: 9px 4px; cursor: pointer; }
-.mode.on { background: var(--sea-2); color: var(--gold); box-shadow: 0 0 0 1px var(--grid); }
+.card { width: min(460px, 100%); margin-block: auto; padding: 0 0 20px; display: grid; gap: 14px; background: var(--glass-2); animation: rise .35s ease-out; }
+.card > :not(.banner) { margin-inline: 20px; }
+.card > :first-child:not(.banner) { margin-top: 20px; }
+@keyframes rise { from { transform: translateY(16px); opacity: 0; } }
+.banner { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; max-width: 100%; border-bottom: 1px solid var(--line); }
+.card h2 { margin: 0; font: 400 24px/1.05 var(--title); font-style: italic; text-transform: uppercase; text-wrap: balance; }
+.card p { margin: 0; color: var(--muted); font-weight: 500; line-height: 1.4; }
+.modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.mode { font: 700 13px/1.1 var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); background: rgba(255,255,255,.04); border: 1px solid var(--line); padding: 10px 4px; cursor: pointer; }
+.mode.on { color: #2a1500; background: var(--amber); border-color: var(--amber); box-shadow: 0 0 16px rgba(255,194,61,.4); }
 .pane { display: grid; gap: 12px; }
-.step { display: flex; gap: 10px; align-items: baseline; font-weight: 500; }
-.step .num { font: 700 12px/1 var(--display); color: var(--sea); background: var(--gold); border-radius: 50%; width: 22px; height: 22px; display: inline-grid; place-items: center; flex: none; }
-textarea.code { font: 500 12px/1.35 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; color: var(--ink); background: var(--sea); border: 1px solid var(--grid); border-radius: 8px; padding: 10px; width: 100%; resize: vertical; word-break: break-all; }
-textarea.code:focus { border-color: var(--gold); outline: none; }
-.netmsg { font-size: 14px; min-height: 1.2em; }
-.netmsg.ok { color: var(--p1); }
-.netmsg.err { color: var(--danger); }
+.field { display: grid; gap: 6px; }
+.field label { font: 700 12px/1 var(--body); letter-spacing: .2em; text-transform: uppercase; color: var(--c-hi); }
+.field input, textarea.code { color: var(--ink); background: rgba(3, 7, 20, .7); border: 1px solid color-mix(in srgb, var(--c, #8d9cc0) 45%, transparent); width: 100%; }
+.field input { font: 600 18px/1 var(--body); padding: 12px; }
+.field input:focus, textarea.code:focus { outline: none; border-color: var(--c-hi, var(--amber)); box-shadow: 0 0 12px color-mix(in srgb, var(--c, #ffc23d) 50%, transparent); }
+textarea.code { --c: var(--amber); --c-hi: var(--amber); font: 500 12px/1.35 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; padding: 10px; resize: vertical; word-break: break-all; }
+.step { display: flex; gap: 10px; align-items: baseline; color: var(--ink); }
+.step .num { font: 400 12px/1 var(--title); color: #2a1500; background: var(--amber); width: 22px; height: 22px; display: inline-grid; place-items: center; flex: none; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.netmsg { font-size: 15px; min-height: 1.2em; }
+.netmsg.ok { color: #7dffb0; }
+.netmsg.err { color: #ff7a66; }
 .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--muted); border-top-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -1px; margin-right: 6px; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.netpill { font: 600 11px/1 var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--p1); border: 1px solid var(--p1-dim); border-radius: 999px; padding: 6px 10px; display: inline-flex; align-items: center; gap: 6px; }
-.netpill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.netpill.off { color: var(--danger); border-color: var(--danger); }
-canvas#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 40; }
-.flash { position: fixed; inset: 0; background: #fff3d1; pointer-events: none; z-index: 39; opacity: 0; }
-.flash.go { animation: flash .45s ease-out; }
-@keyframes flash { 0% { opacity: .45; } 100% { opacity: 0; } }
+.winner-sub { font: 700 13px/1 var(--body) !important; letter-spacing: .3em; text-transform: uppercase; color: var(--amber) !important; }
+.winner { font: 400 clamp(32px, 9vw, 48px)/1 var(--title); font-style: italic; text-transform: uppercase; text-shadow: 0 0 22px currentColor; overflow-wrap: anywhere; }
 
-@media (max-width: 520px) {
-  .console { grid-template-columns: 1fr; justify-items: start; }
-  .console .die { justify-self: center; }
-  .ctrl { width: 100%; }
+canvas#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 40; }
+.flash { position: fixed; inset: 0; background: #fff0c8; pointer-events: none; z-index: 39; opacity: 0; }
+.flash.go { animation: flash .45s ease-out; }
+@keyframes flash { 0% { opacity: .5; } 100% { opacity: 0; } }
+
+@media (max-width: 560px) {
+  .console { grid-template-columns: auto minmax(0, 1fr); gap: 14px; padding: 14px 12px; }
+  .die { width: 66px; height: 66px; padding: 10px; }
   .row .primary { flex: 1; }
-  .board { padding: 10px 6px; }
+  .board { padding: 10px 4px; }
   .cell span { display: none; }
+  .plate { padding: 8px 10px 10px; }
+  .tools .ghost { padding: 8px 10px; font-size: 11px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 </style>
 </head>
-<body>
-
+<body data-turn="0">
+<div class="sky"></div>
+<canvas id="skyfx"></canvas>
 <div class="wrap">
   <header class="top">
-    <h1>Batalla de <span>Misiles</span></h1>
+    <h1><span class="a">Batalla</span> <span class="b">de Misiles</span></h1>
     <div class="tools">
       <span class="netpill" id="netPill" hidden>En red</span>
       <button class="ghost" id="muteBtn" type="button">Sonido: sí</button>
-      <button class="ghost" id="newBtn" type="button">Nueva partida</button>
+      <button class="ghost" id="newBtn" type="button">Menú</button>
     </div>
   </header>
 
   <div class="plates">
-    <div class="plate p0" id="plate0"><span class="lbl">Flota izquierda</span><span class="name" id="name0">Jugador 1</span><div class="fleet" id="fleet0"></div></div>
-    <div class="plate p1" id="plate1"><span class="lbl">Flota derecha</span><span class="name" id="name1">Jugador 2</span><div class="fleet" id="fleet1"></div></div>
+    <div class="plate t0" id="plate0"><span class="lbl"><span class="lbltxt">Escuadrón azul</span><span class="turnchip">Turno</span></span><span class="name" id="name0">Jugador 1</span><div class="fleet" id="fleet0"></div></div>
+    <div class="vs" aria-hidden="true">VS</div>
+    <div class="plate t1" id="plate1"><span class="lbl"><span class="turnchip">Turno</span><span class="lbltxt">Escuadrón rojo</span></span><span class="name" id="name1">Jugador 2</span><div class="fleet" id="fleet1"></div></div>
   </div>
 
-  <div class="board" id="board"></div>
+  <div class="board hud" id="board"></div>
 
-  <section class="console">
+  <section class="console hud">
     <div class="die idle" id="die" aria-label="Dado"></div>
     <div class="ctrl">
       <div class="status" id="status" aria-live="polite"></div>
       <div class="row">
-        <button class="primary" id="rollBtn" type="button">Lanzar dado</button>
+        <button class="primary" id="rollBtn" type="button">¡Lanzar dado!</button>
         <button class="primary alt" id="passBtn" type="button" hidden>Pasar turno</button>
       </div>
     </div>
   </section>
 
-  <ul class="log" id="log"></ul>
+  <ul class="log hud" id="log"></ul>
 
-  <details class="rules">
-    <summary>Reglas</summary>
+  <details class="rules hud">
+    <summary>Reglas de combate</summary>
     <ul>
-      <li>Cada jugador tiene 3 naves, una por carril. Entre tu nave y la rival hay 11 casillas.</li>
-      <li>En tu turno lanzas el dado y eliges desde qué nave disparas. Su misil avanza tantas casillas como marca el dado, y se queda ahí hasta tu próximo disparo con esa nave.</li>
-      <li>Para hundir la nave rival el misil tiene que llegar exactamente a la casilla 11. Si el dado te hace pasar de largo, esa nave no puede disparar.</li>
-      <li>Si ninguna nave puede disparar sin pasarse, pierdes el turno.</li>
-      <li>Cuando hundes una nave, tu misil vuelve a cero. Si una nave se queda sin rival enfrente, navega sola a un carril libre donde quede un enemigo, con el misil desde cero.</li>
-      <li>Gana quien hunda primero las 3 naves del rival.</li>
+      <li>Cada escuadrón tiene 3 cazas. Se enfrentan en 3 duelos 1 vs 1, con 11 casillas entre cada caza y su rival.</li>
+      <li>En tu turno lanzas el dado y eliges desde qué caza disparar. Su misil avanza tantas casillas como marca el dado y queda ahí hasta tu próximo disparo con ese caza.</li>
+      <li>Para derribar al rival el misil tiene que llegar exactamente a la casilla 11. Si el dado te hace pasar de largo, ese caza no puede disparar.</li>
+      <li>Si ningún caza puede disparar sin pasarse, pierdes el turno.</li>
+      <li>Cuando derribas a un rival, tu misil vuelve a cero. Si un caza se queda sin rival en su duelo, vuela solo a otro duelo donde quede un enemigo, con el misil desde cero.</li>
+      <li>Gana el escuadrón que derribe primero a los 3 cazas rivales.</li>
     </ul>
   </details>
 </div>
 
 <div class="flash" id="flash"></div>
 <canvas id="fx"></canvas>
+
 <div class="overlay" id="setup">
-  <div class="card">
-    <h2>Preparen las flotas</h2>
-    <p id="setupNote">Tres naves por bando, 11 casillas hasta el rival. Hay que acertar con el número exacto.</p>
+  <div class="card hud">
+    <img class="banner" src="assets/portada.jpg" alt="Batalla de Misiles: escuadrón azul contra escuadrón rojo, 3 vs 3" onerror="this.remove()">
+    <p id="setupNote">3 cazas por escuadrón, 11 casillas hasta el rival. Solo derribas con el número exacto.</p>
     <div class="modes">
       <button class="mode on" type="button" data-mode="local">Este celular</button>
       <button class="mode" type="button" data-mode="host">Crear en red</button>
@@ -320,14 +348,14 @@ canvas#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events
 
     <form class="pane" id="paneLocal" autocomplete="off">
       <p>Los dos juegan pasándose este mismo celular.</p>
-      <div class="field f0"><label for="in0">Flota izquierda</label><input id="in0" maxlength="18" placeholder="Jugador 1"></div>
-      <div class="field f1"><label for="in1">Flota derecha</label><input id="in1" maxlength="18" placeholder="Jugador 2"></div>
-      <button class="primary" type="submit">Comenzar batalla</button>
+      <div class="field t0"><label for="in0">Piloto azul</label><input id="in0" maxlength="18" placeholder="Jugador 1"></div>
+      <div class="field t1"><label for="in1">Piloto rojo</label><input id="in1" maxlength="18" placeholder="Jugador 2"></div>
+      <button class="primary" type="submit">¡A combatir!</button>
     </form>
 
     <div class="pane" id="paneHost" hidden>
-      <p>Cada uno juega en su celular, conectados al mismo WiFi. Tú tendrás la flota izquierda y empiezas.</p>
-      <div class="field f0"><label for="hostName">Tu nombre</label><input id="hostName" maxlength="18" placeholder="Jugador 1" autocomplete="off"></div>
+      <p>Cada uno juega en su celular, en el mismo WiFi. Tú pilotas el escuadrón azul y empiezas.</p>
+      <div class="field t0"><label for="hostName">Tu nombre</label><input id="hostName" maxlength="18" placeholder="Jugador 1" autocomplete="off"></div>
       <button class="primary" type="button" id="hostGen">Crear partida</button>
       <div class="pane" id="hostStep2" hidden>
         <div class="step"><span class="num">1</span><span>Envía este código a tu rival (por WhatsApp, por ejemplo).</span></div>
@@ -341,8 +369,8 @@ canvas#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events
     </div>
 
     <div class="pane" id="paneJoin" hidden>
-      <p>Cada uno juega en su celular, conectados al mismo WiFi. Tú tendrás la flota derecha.</p>
-      <div class="field f1"><label for="joinName">Tu nombre</label><input id="joinName" maxlength="18" placeholder="Jugador 2" autocomplete="off"></div>
+      <p>Cada uno juega en su celular, en el mismo WiFi. Tú pilotas el escuadrón rojo.</p>
+      <div class="field t1"><label for="joinName">Tu nombre</label><input id="joinName" maxlength="18" placeholder="Jugador 2" autocomplete="off"></div>
       <div class="step"><span class="num">1</span><span>Pega el código que te envió quien creó la partida.</span></div>
       <textarea class="code" id="joinCode" rows="4" placeholder="Pega el código de la partida"></textarea>
       <button class="primary" type="button" id="joinGen">Unirme</button>
@@ -357,8 +385,8 @@ canvas#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events
 </div>
 
 <div class="overlay" id="over" hidden>
-  <div class="card">
-    <p id="overSub">Victoria</p>
+  <div class="card hud">
+    <p class="winner-sub" id="overSub">Victoria</p>
     <div class="winner" id="overName"></div>
     <p id="overTxt"></p>
     <div class="row">
@@ -371,15 +399,15 @@ canvas#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events
 <script>
 (() => {
 const N = 11;
-const SHIP_NAMES = ["Alfa", "Bravo", "Delta"];
-const LANE_NAMES = ["Carril norte", "Carril centro", "Carril sur"];
+const SHIP_NAMES = [["Halcón", "Cóndor", "Águila"], ["Víbora", "Cobra", "Escorpión"]];
+const LANE_NAMES = ["Duelo 1", "Duelo 2", "Duelo 3"];
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const SHIP_SVG = `<svg viewBox="0 0 64 30" aria-hidden="true"><path fill="currentColor" d="M1 17h52l10-6-5 13H7z"/><rect fill="currentColor" opacity=".8" x="15" y="9" width="20" height="8" rx="1.5"/><rect fill="currentColor" opacity=".8" x="21" y="3" width="7" height="6" rx="1"/><path stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M35 12.5h15"/><circle cx="20" cy="13" r="1.4" fill="#0d2230"/><circle cx="26" cy="13" r="1.4" fill="#0d2230"/><circle cx="32" cy="13" r="1.4" fill="#0d2230"/></svg>`;
-const WRECK_SVG = `<svg viewBox="0 0 64 30" aria-hidden="true"><path fill="currentColor" d="M3 21l20-3 6 4 8-5 18 2 6 4-4 4H8z"/><path fill="currentColor" opacity=".7" d="M18 18l4-7 6 2-2 6z"/><path stroke="#ff5a4e" stroke-width="1.4" opacity=".7" d="M30 20l3-4M40 21l2-3"/></svg>`;
-const MISSILE_SVG = `<svg viewBox="0 0 30 12" aria-hidden="true"><path class="flame" fill="#f3c14b" d="M6 4H0l3 2-3 2h6z"/><path fill="currentColor" d="M6 3h16l7 3-7 3H6l-2 2.5V.5z"/><rect x="12" y="3" width="2" height="6" fill="#0d2230" opacity=".35"/></svg>`;
+const SHIP_SVG = `<svg viewBox="-14 0 78 40" aria-hidden="true"><path class="jf" d="M2 16.5L-13 20L2 23.5Z"/><path class="jf2" d="M2 18L-6 20L2 22Z"/><path class="jw" d="M38 17L24 2L17 2L22 17Z"/><path class="jw" d="M38 23L24 38L17 38L22 23Z"/><path class="jw" d="M11 17L4 7L0 7L3 17Z"/><path class="jw" d="M11 23L4 33L0 33L3 23Z"/><rect class="jm" x="22" y="6.2" width="9" height="1.6" rx=".8"/><rect class="jm" x="22" y="32.2" width="9" height="1.6" rx=".8"/><path class="jb" d="M63 20L50 16.5L34 15.5L8 16L2 16.5L2 23.5L8 24L34 24.5L50 23.5Z"/><path class="jc" d="M52 20C49 17.6 43 17.6 41 18.4L41 21.6C43 22.4 49 22.4 52 20Z"/><path d="M12 20H36" stroke="currentColor" stroke-width=".8" opacity=".7"/></svg>`;
+const WRECK_SVG = `<svg viewBox="0 0 64 40" aria-hidden="true"><path class="wb" d="M6 28L20 23L26 26L22 32L8 33Z"/><path class="wb" d="M30 25L46 22L58 25L52 30L34 31Z"/><path class="wb" d="M22 14L31 9L35 15L27 18Z"/><path class="wf" d="M24 27C22 21 26 19 27 14C29 19 32 21 30 27Z"/><path class="wf" d="M44 24C43 20 45 18 46 15C47 18 49 20 48 24Z"/></svg>`;
+const MISSILE_SVG = `<svg viewBox="0 0 36 12" aria-hidden="true"><path class="flame" d="M8 3.5L0 6L8 8.5Z"/><path d="M9 4H28L35 6L28 8H9Z" fill="#e9eef8"/><path d="M28 4L35 6L28 8Z" fill="currentColor"/><path d="M9 4L5 1.2L13 4ZM9 8L5 10.8L13 8Z" fill="currentColor"/></svg>`;
 
 let S = null;
 let busy = false;
@@ -488,10 +516,11 @@ function buildBoard() {
   for (let l = 0; l < 3; l++) {
     const lane = document.createElement("div");
     lane.className = "lane";
-    lane.innerHTML = `<div class="lane-tag">${LANE_NAMES[l]}</div>`;
+    lane.innerHTML = `<div class="lane-tag"><b></b><em>VS</em><b></b></div>`;
+    lane.querySelector("em").textContent = LANE_NAMES[l] + " · VS";
     const docks = [0, 1].map(p => {
       const d = document.createElement("button");
-      d.type = "button"; d.className = `dock p${p}s`; d.dataset.p = p; d.dataset.l = l;
+      d.type = "button"; d.className = `dock t${p}`; d.dataset.p = p; d.dataset.l = l;
       d.addEventListener("click", () => fireClick(p, l));
       d.addEventListener("pointerenter", () => preview(p, l, true));
       d.addEventListener("pointerleave", () => preview(p, l, false));
@@ -501,7 +530,7 @@ function buildBoard() {
     });
     const tracks = document.createElement("div"); tracks.className = "tracks";
     const tr = [0, 1].map(p => {
-      const t = document.createElement("div"); t.className = `track t${p} p${p}s`;
+      const t = document.createElement("div"); t.className = `track r${p} t${p}`;
       for (let i = 1; i <= N; i++) { const c = document.createElement("div"); c.className = "cell"; c.innerHTML = `<span>${i}</span>`; t.appendChild(c); }
       const m = document.createElement("div"); m.className = "missile off"; m.innerHTML = MISSILE_SVG; t.appendChild(m);
       tracks.appendChild(t);
@@ -514,7 +543,7 @@ function buildBoard() {
   for (const p of [0, 1]) for (let i = 0; i < 3; i++) {
     const el = document.createElement("div");
     el.className = "ship" + (p ? " flip" : "");
-    el.innerHTML = SHIP_SVG + `<small>${SHIP_NAMES[i]}</small>`;
+    el.innerHTML = SHIP_SVG + `<small>${SHIP_NAMES[p][i]}</small>`;
     shipEls[p][i] = el;
   }
 }
@@ -565,7 +594,8 @@ function update() {
   for (const p of [0, 1]) {
     $("name" + p).textContent = S.names[p];
     $("plate" + p).classList.toggle("active", S.over == null && S.turn === p);
-    $("plate" + p).querySelector(".lbl").textContent = (p ? "Flota derecha" : "Flota izquierda") + (NET.on && NET.me === p ? " · Tú" : "");
+    $("plate" + p).querySelector(".lbltxt").textContent = (p ? "Escuadrón rojo" : "Escuadrón azul") + (NET.on && NET.me === p ? " · Tú" : "");
+    document.body.dataset.turn = S.turn;
     $("fleet" + p).innerHTML = [0, 1, 2].map(i => `<i class="${i < alive(p) ? "" : "dead"}"></i>`).join("");
   }
   for (let l = 0; l < 3; l++) {
@@ -581,7 +611,7 @@ function update() {
         if (own) own.remove();
         if (s && s.wreck) {
           const w = document.createElement("div"); w.className = "wreck" + (p ? " flip" : "");
-          w.innerHTML = WRECK_SVG + `<small>Hundida</small>`;
+          w.innerHTML = WRECK_SVG + `<small>Derribado</small>`;
           const sm = document.createElement("div"); sm.className = "smoke"; sm.innerHTML = "<b></b><b></b><b></b>";
           d.append(w, sm);
         }
@@ -592,10 +622,10 @@ function update() {
       d.classList.toggle("can", ok);
       d.classList.toggle("cant", mine && !ok);
       d.disabled = !ok;
-      d.setAttribute("aria-label", isShip(s) ? `${S.names[p]}: nave ${SHIP_NAMES[s.id]}, misil en casilla ${s.m} de ${N}` : (s ? "Nave hundida" : "Puesto vacío"));
+      d.setAttribute("aria-label", isShip(s) ? `${S.names[p]}: caza ${SHIP_NAMES[p][s.id]}, misil en casilla ${s.m} de ${N}` : (s ? "Caza derribado" : "Puesto vacío"));
       if (mine) {
         const b = document.createElement("span");
-        if (ok) { b.className = "badge"; b.textContent = s.m + S.roll === N ? "¡Impacto!" : `→ ${s.m + S.roll}`; }
+        if (ok) { const hit = s.m + S.roll === N; b.className = "badge" + (hit ? " hit" : ""); b.textContent = hit ? "¡Lock-on!" : `→ ${s.m + S.roll}`; }
         else { b.className = "badge no"; b.textContent = isShip(S.slots[1 - p][l]) ? "Se pasa" : "Sin blanco"; }
         d.appendChild(b);
       }
@@ -616,7 +646,7 @@ function setStatus(extra) {
   const st = $("status"), rb = $("rollBtn"), pb = $("passBtn");
   pb.hidden = true;
   if (!S) return;
-  if (S.over != null) { st.innerHTML = `${nameTag(S.over)} hundió toda la flota rival.`; rb.disabled = true; return; }
+  if (S.over != null) { st.innerHTML = `${nameTag(S.over)} derribó a todo el escuadrón rival.`; rb.disabled = true; return; }
   const who = nameTag(S.turn);
   const mineTurn = canAct(S.turn);
   const you = NET.on && mineTurn;
@@ -624,10 +654,10 @@ function setStatus(extra) {
     if (mineTurn) { st.innerHTML = extra || (you ? `Tu turno, ${who}. Lanza el dado.` : `Turno de ${who}. Lanza el dado.`); rb.disabled = false; }
     else { st.innerHTML = `<span class="spin"></span>Turno de ${who}. Esperando su tiro…`; rb.disabled = true; }
   } else if (S.phase === "choose") {
-    st.innerHTML = mineTurn ? `${who} sacó <b>${S.roll}</b>. Elige desde qué nave disparar.` : `<span class="spin"></span>${who} sacó <b>${S.roll}</b> y está eligiendo nave…`;
+    st.innerHTML = mineTurn ? `${who} sacó <span class="n">${S.roll}</span>. Elige desde qué caza disparar.` : `<span class="spin"></span>${who} sacó <span class="n">${S.roll}</span> y está fijando el blanco…`;
     rb.disabled = true;
   } else if (S.phase === "stuck") {
-    st.innerHTML = `${who} sacó <b>${S.roll}</b>. Ninguna nave puede disparar sin pasarse de la casilla ${N}.` + (mineTurn ? "" : " Pierde el turno.");
+    st.innerHTML = `${who} sacó <span class="n">${S.roll}</span>. Ningún caza puede disparar sin pasarse de la casilla ${N}.` + (mineTurn ? "" : " Pierde el turno.");
     rb.disabled = true; pb.hidden = !mineTurn;
   } else { rb.disabled = true; }
 }
@@ -713,7 +743,7 @@ async function doFire(p, l) {
     const c = centerOf(m); trail(c.x - dir * 10, c.y, dir);
   }
   s.m = to;
-  const shipName = `<b>${SHIP_NAMES[s.id]}</b>`;
+  const shipName = `<b>${SHIP_NAMES[p][s.id]}</b>`;
 
   if (to === N) {
     m.style.setProperty("--k", N + .9);
@@ -730,7 +760,7 @@ async function doFire(p, l) {
     await sleep(260);
     S.slots[1 - p][l] = { wreck: true };
     s.m = 0;
-    addLog(`${nameTag(p)} hundió a ${SHIP_NAMES[victim.id]} de ${nameTag(1 - p)} desde ${shipName} con un ${S.roll} exacto.`);
+    addLog(`${nameTag(p)} derribó a ${SHIP_NAMES[1 - p][victim.id]} de ${nameTag(1 - p)} desde ${shipName} con un ${S.roll} exacto.`);
     update();
     await sleep(700);
     if (!alive(1 - p)) { gameOver(p); busy = false; return; }
@@ -755,7 +785,7 @@ async function animateMoves(moves) {
     const r2 = b.el.getBoundingClientRect();
     const dy = b.r.top - r2.top, dx = b.r.left - r2.left;
     b.el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0,0)" }], { duration: reduced ? 1 : 900, easing: "cubic-bezier(.45,0,.2,1)" });
-    addLog(`${nameTag(b.mv.p)}: ${SHIP_NAMES[b.mv.id]} se quedó sin blanco y navegó al ${LANE_NAMES[b.mv.to].toLowerCase()}.`);
+    addLog(`${nameTag(b.mv.p)}: ${SHIP_NAMES[b.mv.p][b.mv.id]} se quedó sin rival y voló al ${LANE_NAMES[b.mv.to].toLowerCase()}.`);
   }
   await sleep(reduced ? 50 : 950);
 }
@@ -770,8 +800,8 @@ function gameOver(p) {
     if (!S || S.over !== p) return;
     $("overSub").textContent = NET.on ? (NET.me === p ? "¡Ganaste!" : "Perdiste") : "Victoria";
     $("overName").textContent = S.names[p];
-    $("overName").style.color = p ? "var(--p1)" : "var(--p0)";
-    $("overTxt").textContent = `Hundió las 3 naves de ${S.names[1 - p]}. Le quedaron ${alive(p)} a flote.`;
+    $("overName").style.color = p ? "var(--red-hi)" : "var(--blue-hi)";
+    $("overTxt").textContent = `Derribó a los 3 cazas de ${S.names[1 - p]}. Le quedaron ${alive(p)} en el aire.`;
     $("againBtn").disabled = false;
     $("namesBtn").textContent = NET.on ? "Salir al menú" : "Cambiar nombres";
     $("over").hidden = false;
@@ -985,7 +1015,7 @@ function setMode(mode) {
 document.querySelectorAll(".mode").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
 
 function openSetup(note) {
-  $("setupNote").textContent = note || "Tres naves por bando, 11 casillas hasta el rival. Hay que acertar con el número exacto.";
+  $("setupNote").textContent = note || "3 cazas por escuadrón, 11 casillas hasta el rival. Solo derribas con el número exacto.";
   $("setupNote").style.color = note ? "var(--danger)" : "";
   const n0 = store.get("bm-n0") || "", n1 = store.get("bm-n1") || "";
   $("in0").value = S && !NET.on ? S.names[0] : n0;
@@ -1014,6 +1044,51 @@ document.addEventListener("keydown", e => {
   if ((e.key === " " || e.key === "Enter") && S && S.phase === "roll" && document.activeElement === document.body) { e.preventDefault(); rollClick(); }
   if (S && S.phase === "choose" && ["1", "2", "3"].includes(e.key)) fireClick(S.turn, +e.key - 1);
 });
+
+// ---------- Cielo de fondo: misiles lejanos y explosiones ----------
+(() => {
+  if (reduced) return;
+  const c = $("skyfx"), g = c.getContext("2d");
+  let W = 0, H = 0, items = [], booms = [], last = 0, next = 0;
+  function size() { const dpr = Math.min(1.5, devicePixelRatio || 1); W = innerWidth; H = innerHeight; c.width = W * dpr; c.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); }
+  addEventListener("resize", size); size();
+  function spawn() {
+    const side = Math.random() < .5 ? 0 : 1;
+    const y = H * (.08 + Math.random() * .55);
+    items.push({ side, x: side ? W + 20 : -20, y, vx: (side ? -1 : 1) * (2.2 + Math.random() * 2.6), vy: (Math.random() - .4) * 1.1, curve: (Math.random() - .5) * .03, trail: [], life: 0, max: 120 + Math.random() * 160 });
+  }
+  function frame(t) {
+    requestAnimationFrame(frame);
+    if (document.hidden || t - last < 33) return;
+    last = t;
+    if (t > next && items.length < 4) { spawn(); next = t + 900 + Math.random() * 2200; }
+    g.clearRect(0, 0, W, H);
+    for (const m of items) {
+      m.life++; m.vy += m.curve; m.x += m.vx; m.y += m.vy;
+      m.trail.push([m.x, m.y]); if (m.trail.length > 46) m.trail.shift();
+      for (let i = 1; i < m.trail.length; i++) {
+        const a = i / m.trail.length;
+        g.strokeStyle = `rgba(190,198,215,${a * .22})`; g.lineWidth = 1 + (1 - a) * 7;
+        g.beginPath(); g.moveTo(m.trail[i - 1][0], m.trail[i - 1][1]); g.lineTo(m.trail[i][0], m.trail[i][1]); g.stroke();
+      }
+      const col = m.side ? "255,120,60" : "90,190,255";
+      const grd = g.createRadialGradient(m.x, m.y, 0, m.x, m.y, 9);
+      grd.addColorStop(0, "rgba(255,255,255,.9)"); grd.addColorStop(.4, `rgba(${col},.7)`); grd.addColorStop(1, `rgba(${col},0)`);
+      g.fillStyle = grd; g.beginPath(); g.arc(m.x, m.y, 9, 0, Math.PI * 2); g.fill();
+      if (m.life > m.max) { m.dead = true; booms.push({ x: m.x, y: m.y, r: 2, a: .8 }); }
+      if (m.x < -60 || m.x > W + 60 || m.y < -60 || m.y > H + 60) m.dead = true;
+    }
+    items = items.filter(m => !m.dead);
+    for (const b of booms) {
+      b.r += 1.6; b.a -= .03;
+      const grd = g.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r);
+      grd.addColorStop(0, `rgba(255,240,200,${Math.max(0, b.a)})`); grd.addColorStop(.5, `rgba(255,140,40,${Math.max(0, b.a * .6)})`); grd.addColorStop(1, "rgba(255,80,20,0)");
+      g.fillStyle = grd; g.beginPath(); g.arc(b.x, b.y, b.r, 0, Math.PI * 2); g.fill();
+    }
+    booms = booms.filter(b => b.a > 0);
+  }
+  requestAnimationFrame(frame);
+})();
 
 // ---------- Inicio: tablero de ejemplo detrás del menú ----------
 buildBoard();
