@@ -302,6 +302,7 @@ canvas#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events
     <div class="tools">
       <span class="netpill" id="netPill" hidden>En red</span>
       <button class="ghost" id="musicBtn" type="button">Música</button>
+      <button class="ghost" id="cineBtn" type="button">Cine</button>
       <button class="ghost" id="muteBtn" type="button">Efectos</button>
       <button class="ghost" id="newBtn" type="button">Menú</button>
     </div>
@@ -405,6 +406,7 @@ canvas#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events
 </div>
 
 <script src="assets/three.min.js"></script>
+<script src="assets/cinematica.js"></script>
 <script>
 (() => {
 const N = 11;
@@ -1112,6 +1114,17 @@ async function doFire(p, l) {
     m.style.transition = "";
     const target = L.docks[1 - p];
     const victim = S.slots[1 - p][l];
+    // Cinemática de derribo (se puede saltar tocando la pantalla)
+    if (window.Cinematica && Cinematica.enabled) {
+      music.duck();
+      await Cinematica.play({
+        shooter: p,
+        shooterShip: SHIP_NAMES[p][s.id], victimShip: SHIP_NAMES[1 - p][victim.id],
+        shooterName: S.names[p], victimName: S.names[1 - p],
+        final: alive(1 - p) === 1,
+        onLaunch: () => sfx.launch(), onImpact: () => sfx.boom()
+      });
+    }
     const c = centerOf(target);
     explode(c.x, c.y);
     if (!reduced) {
@@ -1385,6 +1398,10 @@ $("passBtn").addEventListener("click", passClick);
 $("muteBtn").addEventListener("click", () => { muted = !muted; $("muteBtn").classList.toggle("off", muted); });
 $("musicBtn").addEventListener("click", () => { $("musicBtn").classList.toggle("off", !music.toggle()); });
 $("musicBtn").classList.toggle("off", !music.on);
+if (window.Cinematica && Cinematica.supported) {
+  $("cineBtn").classList.toggle("off", !Cinematica.enabled);
+  $("cineBtn").addEventListener("click", () => { Cinematica.setEnabled(!Cinematica.enabled); $("cineBtn").classList.toggle("off", !Cinematica.enabled); });
+} else $("cineBtn").hidden = true;
 document.addEventListener("pointerdown", () => { if (S && S.over == null && $("setup").hidden) music.start(); }, { once: true });
 $("newBtn").addEventListener("click", () => { if (NET.on) closeNet(); openSetup(); });
 $("namesBtn").addEventListener("click", () => { $("over").hidden = true; if (NET.on) closeNet(); openSetup(); });
@@ -1553,6 +1570,7 @@ document.addEventListener("keydown", e => {
 buildBoard();
 let J3 = null;
 try { J3 = initJets(); } catch (e) { console.warn("3D no disponible", e); document.body.classList.remove("three"); }
+setTimeout(() => window.Cinematica && Cinematica.preload(), 1200);
 newGame([store.get("bm-n0") || "Jugador 1", store.get("bm-n1") || "Jugador 2"], 0);
 S.slots[0][0].m = 4; S.slots[1][1].m = 7; S.slots[0][2].m = 9;
 update();
