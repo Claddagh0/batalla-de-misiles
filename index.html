@@ -60,6 +60,21 @@ body[data-turn="1"] .console { --c: var(--red); --c-hi: var(--red-hi); }
     linear-gradient(180deg, #060a1a 0%, #0d1634 38%, #23204a 62%, #5a2c45 80%, #b1543a 93%, #e98a3e 100%);
 }
 
+/* capas del fondo: se mueven solo con transform/opacity */
+.atmo { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.sunglow { position: absolute; left: 60%; top: var(--hy, 36vh); width: 90vmax; height: 90vmax; transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(255,214,150,.35) 0%, rgba(255,170,100,.12) 22%, rgba(255,150,90,0) 50%); animation: sunpulse 9s ease-in-out infinite alternate; }
+@keyframes sunpulse { from { opacity: .75; } to { opacity: 1; } }
+.clouds { position: absolute; left: 0; top: 0; width: 200%; height: var(--hy, 36vh); animation: drift 220s linear infinite; }
+.clouds canvas { width: 100%; height: 100%; display: block; }
+@keyframes drift { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.haze { position: absolute; left: -5%; right: -5%; top: calc(var(--hy, 36vh) - 18px); height: 46px;
+  background: linear-gradient(180deg, rgba(255,205,160,0), rgba(255,205,160,.32) 45%, rgba(255,190,140,.18) 70%, rgba(255,190,140,0));
+  animation: shimmer 3.2s ease-in-out infinite alternate; transform-origin: center; }
+@keyframes shimmer { from { transform: scaleY(1) translateY(0); opacity: .8; } to { transform: scaleY(1.25) translateY(-2px); opacity: 1; } }
+.vignette { position: fixed; inset: 0; z-index: 30; pointer-events: none; background: radial-gradient(ellipse 80% 75% at 50% 45%, rgba(0,0,0,0) 60%, rgba(8,3,3,.38) 100%); }
+.grain { position: fixed; inset: -64px; z-index: 31; pointer-events: none; opacity: .055; animation: grain .5s steps(4) infinite; }
+@keyframes grain { 0% { transform: translate(0, 0); } 25% { transform: translate(-23px, 17px); } 50% { transform: translate(31px, -11px); } 75% { transform: translate(-9px, -29px); } 100% { transform: translate(0, 0); } }
 canvas#skyfx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
 
 .wrap { max-width: 960px; margin: 0 auto; display: grid; gap: 14px; }
@@ -159,15 +174,11 @@ button:focus-visible, .dock:focus-visible, input:focus-visible, textarea:focus-v
 @keyframes thrust { to { transform: scaleX(.6); } }
 .wreck { position: relative; z-index: 1; width: 94%; display: grid; justify-items: center; gap: 1px; pointer-events: none; }
 .wreck svg { width: 100%; display: block; }
-.wreck .wb { fill: #2a2f3c; stroke: #59607a; stroke-width: 1; }
+.wreck .wb { stroke: #0e0f12; stroke-width: .8; }
+.wreck .ember { animation: blink .4s infinite alternate; filter: drop-shadow(0 0 2px #ff7a2a); }
 .wreck .wf { fill: #ff7a2a; animation: fire .3s infinite alternate; transform-origin: center bottom; transform-box: fill-box; }
 @keyframes fire { to { transform: scaleY(.6); opacity: .7; } }
 .wreck small { color: #ff6b5a; }
-.smoke { position: absolute; left: 50%; top: 10px; width: 8px; height: 8px; pointer-events: none; z-index: 2; }
-.smoke b { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: #5b6273; opacity: 0; animation: puff 2.4s infinite ease-out; }
-.smoke b:nth-child(2) { animation-delay: .8s; }
-.smoke b:nth-child(3) { animation-delay: 1.6s; }
-@keyframes puff { 0% { transform: translate(0,0) scale(.5); opacity: .6; } 100% { transform: translate(6px,-28px) scale(2.4); opacity: 0; } }
 
 .tracks { display: grid; gap: 5px; min-width: 0; }
 .track { position: relative; display: grid; grid-template-columns: repeat(11, 1fr); gap: 2px; height: 24px; }
@@ -296,12 +307,15 @@ canvas#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events
 <body data-turn="0">
 <div class="sky"></div>
 <canvas id="skyfx"></canvas>
+<div class="atmo" aria-hidden="true"><div class="sunglow"></div><div class="clouds"><canvas id="cloudfx"></canvas></div><div class="haze"></div></div>
+<div class="vignette" aria-hidden="true"></div><div class="grain" id="grain" aria-hidden="true"></div>
 <div class="wrap">
   <header class="top">
     <h1><span class="a">Batalla</span> <span class="b">de Misiles</span></h1>
     <div class="tools">
       <span class="netpill" id="netPill" hidden>En red</span>
       <button class="ghost" id="musicBtn" type="button">Música</button>
+      <button class="ghost" id="cineBtn" type="button">Cine</button>
       <button class="ghost" id="muteBtn" type="button">Efectos</button>
       <button class="ghost" id="newBtn" type="button">Menú</button>
     </div>
@@ -405,6 +419,7 @@ canvas#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events
 </div>
 
 <script src="assets/three.min.js"></script>
+<script src="assets/cinematica.js"></script>
 <script>
 (() => {
 const N = 11;
@@ -415,7 +430,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const SHIP_SVG = `<svg viewBox="-14 0 78 40" aria-hidden="true"><path class="jf" d="M2 16.5L-13 20L2 23.5Z"/><path class="jf2" d="M2 18L-6 20L2 22Z"/><path class="jw" d="M38 17L24 2L17 2L22 17Z"/><path class="jw" d="M38 23L24 38L17 38L22 23Z"/><path class="jw" d="M11 17L4 7L0 7L3 17Z"/><path class="jw" d="M11 23L4 33L0 33L3 23Z"/><rect class="jm" x="22" y="6.2" width="9" height="1.6" rx=".8"/><rect class="jm" x="22" y="32.2" width="9" height="1.6" rx=".8"/><path class="jb" d="M63 20L50 16.5L34 15.5L8 16L2 16.5L2 23.5L8 24L34 24.5L50 23.5Z"/><path class="jc" d="M52 20C49 17.6 43 17.6 41 18.4L41 21.6C43 22.4 49 22.4 52 20Z"/><path d="M12 20H36" stroke="currentColor" stroke-width=".8" opacity=".7"/></svg>`;
-const WRECK_SVG = `<svg viewBox="0 0 64 40" aria-hidden="true"><path class="wb" d="M6 28L20 23L26 26L22 32L8 33Z"/><path class="wb" d="M30 25L46 22L58 25L52 30L34 31Z"/><path class="wb" d="M22 14L31 9L35 15L27 18Z"/><path class="wf" d="M24 27C22 21 26 19 27 14C29 19 32 21 30 27Z"/><path class="wf" d="M44 24C43 20 45 18 46 15C47 18 49 20 48 24Z"/></svg>`;
+const WRECK_SVG = `<svg viewBox="0 0 64 40" aria-hidden="true"><defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4d55"/><stop offset="1" stop-color="#16171b"/></linearGradient></defs><path class="wb" fill="url(#wg)" d="M30 21L22 19L13 12L10 12L13 19L6 20L5 23L13 23L10 30L13 30L21 24L29 23Z"/><path class="wb" fill="url(#wg)" d="M35 23L44 18L52 18L60 21L52 24L47 31L43 31L44 25Z"/><path class="wb" fill="url(#wg)" d="M24 31L30 29L32 33L26 35Z"/><path class="ember" d="M29 21L31 24L34 22L36 24" stroke="#ff7a2a" stroke-width="1.4" fill="none"/></svg>`;
 const MISSILE_SVG = `<svg viewBox="0 0 36 12" aria-hidden="true"><path class="flame" d="M8 3.5L0 6L8 8.5Z"/><path d="M9 4H28L35 6L28 8H9Z" fill="#e9eef8"/><path d="M28 4L35 6L28 8Z" fill="currentColor"/><path d="M9 4L5 1.2L13 4ZM9 8L5 10.8L13 8Z" fill="currentColor"/></svg>`;
 
 let S = null;
@@ -582,6 +597,25 @@ function sprite(col) {
   gr.addColorStop(0, col.replace("A", "1")); gr.addColorStop(.4, col.replace("A", ".6")); gr.addColorStop(1, col.replace("A", "0"));
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64); spriteCache.set(col, sp); return sp;
 }
+const puffCache = new Map();
+function puff(col, variant) {
+  const key = col + variant; let sp = puffCache.get(key); if (sp) return sp;
+  sp = document.createElement("canvas"); sp.width = sp.height = 64;
+  const g = sp.getContext("2d");
+  let seed = 5 + variant * 97; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 14; i++) {
+    const x = 32 + (r() - .5) * 26, y = 32 + (r() - .5) * 26, rad = 9 + r() * 13;
+    const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+    gr.addColorStop(0, col.replace("A", (.35 + r() * .3).toFixed(2))); gr.addColorStop(1, col.replace("A", "0"));
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  }
+  g.globalCompositeOperation = "source-atop";
+  const sh = g.createLinearGradient(0, 8, 0, 60);
+  sh.addColorStop(0, "rgba(255,248,236,.28)"); sh.addColorStop(.55, "rgba(0,0,0,0)"); sh.addColorStop(1, "rgba(20,16,18,.35)");
+  g.fillStyle = sh; g.fillRect(0, 0, 64, 64);
+  puffCache.set(key, sp); return sp;
+}
+const FIRE_STAGES = ["rgba(255,244,214,A)", "rgba(255,168,60,A)", "rgba(196,64,20,A)", "rgba(90,30,16,A)"];
 function loop() {
   cx.clearRect(0, 0, innerWidth, innerHeight);
   parts = parts.filter(p => p.life > 0);
@@ -599,6 +633,11 @@ function loop() {
     } else if (p.chunk) {
       cx.fillStyle = p.color.replace("A", a.toFixed(3));
       cx.save(); cx.translate(p.x, p.y); cx.rotate(p.life * 9); cx.fillRect(-p.r, -p.r * .6, p.r * 2, p.r * 1.2); cx.restore();
+    } else if (p.puff) {
+      // bola de fuego: pasa de blanco a naranja y a rojo oscuro
+      const col = p.stages ? FIRE_STAGES[Math.min(3, Math.floor((1 - p.life) * 4.2))] : p.color;
+      cx.globalAlpha = a; cx.save(); cx.translate(p.x, p.y); cx.rotate(p.rot || 0);
+      cx.drawImage(puff(col, p.variant || 0), -p.r, -p.r, p.r * 2, p.r * 2); cx.restore(); cx.globalAlpha = 1;
     } else {
       cx.globalAlpha = a; cx.drawImage(sprite(p.color), p.x - p.r, p.y - p.r, p.r * 2, p.r * 2); cx.globalAlpha = 1;
     }
@@ -606,16 +645,18 @@ function loop() {
   cx.globalCompositeOperation = "source-over";
   raf = parts.length ? requestAnimationFrame(loop) : 0;
 }
-function emit(list) { parts.push(...list); if (parts.length > 900) parts.splice(0, parts.length - 900); if (!raf) raf = requestAnimationFrame(loop); }
+function emit(list) { parts.push(...list); if (parts.length > 1100) parts.splice(0, parts.length - 1100); if (!raf) raf = requestAnimationFrame(loop); }
 const P = (o) => Object.assign({ vx: 0, vy: 0, drag: .96, grav: 0, grow: 0, life: 1, decay: .02, r: 3, alpha: 1, delay: 0, add: false, color: "rgba(255,255,255,A)" }, o);
 const SMOKE = "rgba(232,224,214,A)", DSMOKE = "rgba(58,52,50,A)", FIRE = "rgba(255,150,50,A)", HOT = "rgba(255,236,190,A)";
 // estela del misil: humo blanco que se ensancha y se disipa
 function trail(x, y, dir) {
   if (reduced) return;
-  emit([
-    P({ x, y, vx: -dir * (.2 + Math.random() * .5), vy: (Math.random() - .5) * .3 - .08, r: 2.5 + Math.random() * 1.5, grow: .2, decay: .011, drag: .97, alpha: .5, color: SMOKE }),
-    P({ x: x - dir * 3, y, vx: -dir * .3, r: 4, grow: -.2, decay: .16, add: true, alpha: .9, color: FIRE })
-  ]);
+  const l = [];
+  for (let i = 0; i < 2; i++) l.push(P({ x: x - dir * i * 3, y: y + (Math.random() - .5) * 2, vx: -dir * (.15 + Math.random() * .45), vy: (Math.random() - .5) * .3 - .1, r: 2.4 + Math.random() * 1.6, grow: .17, decay: .0075 + Math.random() * .003, drag: .975, alpha: .6, puff: true, variant: (Math.random() * 3) | 0, rot: Math.random() * 6, color: SMOKE }));
+  l.push(P({ x: x - dir * 2, y, vx: -dir * .3, r: 5, grow: -.3, decay: .18, add: true, alpha: 1, color: HOT }));
+  l.push(P({ x: x - dir * 4, y, vx: -dir * .4, r: 7, grow: -.3, decay: .14, add: true, alpha: .7, color: FIRE }));
+  if (Math.random() < .3) l.push(P({ x, y, vx: -dir * (2 + Math.random() * 3), vy: (Math.random() - .5) * 2, r: 1, grav: .05, decay: .06, streak: true, add: true, color: "rgba(255,210,140,A)" }));
+  emit(l);
 }
 // ignición del motor: destello y nube de lanzamiento
 function launchFlash(x, y, dir) {
@@ -635,14 +676,14 @@ function explode(x, y) {
   const l = [];
   const k = reduced ? .3 : 1;
   l.push(P({ x, y, r: 70, grow: -1, decay: .09, add: true, color: HOT }));
-  l.push(P({ x, y, ring: true, r: 8, grow: 4, decay: .035 }));
-  for (let i = 0; i < 28 * k; i++) {
-    const a = Math.random() * Math.PI * 2, sp = Math.random() * 3.2;
-    l.push(P({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - .4, r: 8 + Math.random() * 12, grow: .35, decay: .022 + Math.random() * .015, drag: .92, add: true, color: i % 3 ? FIRE : HOT }));
-  }
+  l.push(P({ x, y, ring: true, r: 8, grow: 3.6, decay: .045, alpha: .55 }));
   for (let i = 0; i < 26 * k; i++) {
-    const a = Math.random() * Math.PI * 2, sp = Math.random() * 2;
-    l.push(P({ x: x + Math.cos(a) * 8, y: y + Math.sin(a) * 8, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - .5, r: 10 + Math.random() * 10, grow: .32, decay: .006 + Math.random() * .004, drag: .97, alpha: .8, delay: 6 + Math.random() * 10, color: DSMOKE }));
+    const a = Math.random() * Math.PI * 2, sp = Math.random() * 3;
+    l.push(P({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - .5, r: 9 + Math.random() * 14, grow: .4, decay: .016 + Math.random() * .012, drag: .92, add: true, puff: true, stages: true, variant: i % 3, rot: Math.random() * 6 }));
+  }
+  for (let i = 0; i < 30 * k; i++) {
+    const a = Math.random() * Math.PI * 2, sp = Math.random() * 1.6;
+    l.push(P({ x: x + Math.cos(a) * 8, y: y + Math.sin(a) * 8, vx: Math.cos(a) * sp * .6, vy: -.4 - Math.random() * 1.1, r: 10 + Math.random() * 10, grow: .34, decay: .004 + Math.random() * .003, drag: .985, alpha: .8, delay: 6 + Math.random() * 14, puff: true, variant: i % 3, rot: Math.random() * 6, color: DSMOKE }));
   }
   for (let i = 0; i < 34 * k; i++) {
     const a = Math.random() * Math.PI * 2, sp = 4 + Math.random() * 8;
@@ -697,6 +738,29 @@ function buildBoard() {
 }
 
 // (los cazas 3D se crean al iniciar, después de armar el tablero)
+// Piel procedural: camuflaje gris de dos tonos, líneas de paneles y remaches
+function camoTexture(T, renderer) {
+  const c = document.createElement("canvas"); c.width = c.height = 512; const g = c.getContext("2d"), s = 512;
+  let seed = 11; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  g.fillStyle = "#9da3ab"; g.fillRect(0, 0, s, s);
+  for (let i = 0; i < 70; i++) {
+    g.fillStyle = r() < .5 ? "rgba(112,118,128,.6)" : "rgba(178,184,192,.5)";
+    g.beginPath(); g.ellipse(r() * s, r() * s, 20 + r() * 70, 12 + r() * 40, r() * 3, 0, Math.PI * 2); g.fill();
+  }
+  for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(40,40,46,${r() * .09})`; g.fillRect(r() * s, r() * s, 2 + r() * 10, 1 + r() * 3); }
+  g.strokeStyle = "rgba(44,48,56,.55)"; g.lineWidth = 1.2;
+  for (let i = 0; i < 30; i++) {
+    const x = r() * s, y = r() * s, w = 30 + r() * 120, h = 20 + r() * 80;
+    g.strokeRect(x, y, w, h);
+    g.fillStyle = "rgba(36,36,42,.4)";
+    for (let k = 0; k < w; k += 9) g.fillRect(x + k, y - 1, 1.4, 1.4);
+    for (let k = 0; k < h; k += 9) g.fillRect(x - 1, y + k, 1.4, 1.4);
+  }
+  const t = new T.CanvasTexture(c);
+  t.encoding = T.sRGBEncoding; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1.6, 1.6);
+  t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
 function initJets() {
   if (!window.THREE) return null;
   let renderer;
@@ -727,9 +791,12 @@ function initJets() {
   } catch (e) {}
   scene.add(new T.HemisphereLight(0x8a9cc4, 0x6a2e1c, .4));
   const sun = new T.DirectionalLight(0xffb878, 1.5); sun.position.set(-.8, .9, 1.1); scene.add(sun);
-  const fill = new T.DirectionalLight(0x8fb0ff, .45); fill.position.set(.7, -.4, .9); scene.add(fill);
+  const fill = new T.DirectionalLight(0x8fb0ff, .35); fill.position.set(.7, -.4, .9); scene.add(fill);
+  const rimL = new T.DirectionalLight(0xffa860, 1.6); rimL.position.set(.9, .35, -1); scene.add(rimL);
+  const glowTex = haloTex(0xffffff);
 
   const TEAM = [0x3cb2ff, 0xff4a2a];
+  const skinTex = camoTexture(T, renderer);
   function shape(pts) { const sh = new T.Shape(); sh.moveTo(pts[0][0], pts[0][1]); for (const [x, y] of pts.slice(1)) sh.lineTo(x, y); return sh; }
   function plate(pts, depth, mat, bevel = .01) { return new T.Mesh(new T.ExtrudeGeometry(shape(pts), { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * .8, bevelSegments: 1 }), mat); }
   function mirror(pts) { return pts.concat(pts.slice().reverse().map(([x, z]) => [x, -z])); }
@@ -741,14 +808,15 @@ function initJets() {
   }
 
   function buildJet(p) {
-    const skin = new T.MeshStandardMaterial({ color: 0x6f767f, metalness: .6, roughness: .5, flatShading: true, envMapIntensity: .8 });
-    const skin2 = new T.MeshStandardMaterial({ color: 0x575d66, metalness: .6, roughness: .55, flatShading: true });
+    const skin = new T.MeshStandardMaterial({ color: 0x9aa0a8, map: skinTex, metalness: .45, roughness: .52, flatShading: true, envMapIntensity: .9 });
+    const skin2 = new T.MeshStandardMaterial({ color: 0x858b94, map: skinTex, metalness: .45, roughness: .58, flatShading: true });
     const dark = new T.MeshStandardMaterial({ color: 0x1c1f25, metalness: .5, roughness: .65 });
     const glass = new T.MeshStandardMaterial({ color: 0x4a3a14, metalness: 1, roughness: .05, emissive: 0x120c02 });
     const team = new T.MeshStandardMaterial({ color: TEAM[p], emissive: TEAM[p], emissiveIntensity: .35, metalness: .4, roughness: .45 });
     const navMat = new T.MeshBasicMaterial({ color: TEAM[p] });
     const burnMat = new T.MeshBasicMaterial({ color: 0xff8a3a, transparent: true, opacity: .75, blending: T.AdditiveBlending, depthWrite: false });
     const coreMat = new T.MeshBasicMaterial({ color: 0xfff1cc, transparent: true, opacity: .95, blending: T.AdditiveBlending, depthWrite: false });
+    const emberMat = new T.MeshBasicMaterial({ color: 0xffb060, transparent: true, blending: T.AdditiveBlending, depthWrite: false });
     const model = new T.Group();
 
     // fuselaje facetado (sección hexagonal = aristas furtivas)
@@ -782,22 +850,25 @@ function initJets() {
     // luces de navegación del equipo
     for (const z of [-.86, .86]) { const nav = new T.Mesh(new T.SphereGeometry(.024, 8, 6), navMat); nav.position.set(-.44, .012, z); model.add(nav); }
     // toberas rectangulares
-    const flames = [];
+    const flames = [], glows = [];
     for (const z of [-.075, .075]) {
       const noz = new T.Mesh(new T.BoxGeometry(.16, .085, .11), dark); noz.position.set(-.95, 0, z); model.add(noz);
       const burn = new T.Mesh(new T.ConeGeometry(.045, .55, 4, 1, true), burnMat); burn.rotation.z = Math.PI / 2; burn.rotation.x = Math.PI / 4; burn.scale.set(1, 1, .7); burn.position.set(-1.3, 0, z);
       const core = new T.Mesh(new T.ConeGeometry(.026, .26, 8, 1, true), coreMat); core.rotation.z = Math.PI / 2; core.position.set(-1.15, 0, z);
-      model.add(burn, core); flames.push(burn, core);
+      const disc = new T.Mesh(new T.CircleGeometry(.038, 12), emberMat); disc.rotation.y = -Math.PI / 2; disc.position.set(-1.032, 0, z);
+      const glow = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: 0xffa050, transparent: true, opacity: .8, blending: T.AdditiveBlending, depthWrite: false }));
+      glow.position.set(-1.08, 0, z); glow.scale.setScalar(.32);
+      model.add(burn, core, disc, glow); flames.push(burn, core); glows.push(glow);
     }
     // bodega de armas + misil que se suelta al disparar
     const door = new T.Mesh(new T.BoxGeometry(.4, .012, .1), skin2); door.position.set(.02, -.085, .05); model.add(door);
     const drop = buildMissileModel(); drop.scale.setScalar(.36); drop.position.set(.02, -.07, 0); drop.visible = false; model.add(drop);
 
-    const halo = new T.Sprite(new T.SpriteMaterial({ map: haloTex(TEAM[p]), transparent: true, opacity: .32, blending: T.AdditiveBlending, depthWrite: false }));
+    const halo = new T.Sprite(new T.SpriteMaterial({ map: haloTex(TEAM[p]), transparent: true, opacity: .15, blending: T.AdditiveBlending, depthWrite: false }));
     halo.scale.set(2.8, 1.5, 1); halo.position.z = -2;
     const yaw = new T.Group(); yaw.add(model); yaw.rotation.y = p ? Math.PI : 0;
     const root = new T.Group(); root.add(halo, yaw); scene.add(root);
-    return { root, model, flames, skin, team, door, drop, p, phase: Math.random() * 10, pos: null, scale: 1, kick: 0, dying: 0, dead: false, lastFire: 0, launch: -1e9 };
+    return { root, model, flames, glows, flick: 1, skin, team, door, drop, p, phase: Math.random() * 10, pos: null, scale: 1, kick: 0, dying: 0, dead: false, lastFire: 0, launch: -1e9 };
   }
 
   function buildMissileModel() {
@@ -864,7 +935,10 @@ function initJets() {
         j.model.rotation.z = (reduced ? 0 : Math.sin(t / 1300 + j.phase) * .04) + Math.abs(j.pos.vy) * .012 + j.kick * .01;
         j.model.rotation.y = reduced ? 0 : Math.sin(t / 1700 + j.phase) * .07;
         const boost = .55 + Math.min(1.4, Math.abs(j.pos.vy) * .12 + j.kick * .1);
-        j.flames.forEach((f, i) => { const k = (.8 + Math.random() * .35) * boost; f.scale.y = k; f.position.x = (i % 2 ? -1.15 : -1.3) - (k - 1) * (i % 2 ? .13 : .27); });
+        // parpadeo con ruido suavizado; reacciona fuerte al disparar
+        j.flick += ((.8 + Math.random() * .45) - j.flick) * .35;
+        j.flames.forEach((f, i) => { const k = (i % 2 ? (.9 + Math.random() * .2) : j.flick) * boost; f.scale.y = k; f.position.x = (i % 2 ? -1.15 : -1.3) - (k - 1) * (i % 2 ? .13 : .27); });
+        j.glows.forEach(g => g.scale.setScalar(.26 + .14 * j.flick * boost));
         j.team.emissiveIntensity = tg.can ? .6 + Math.sin(t / 120) * .4 : .35;
         // secuencia de lanzamiento: abre bodega, suelta el misil
         const lt = (t - j.launch) / 420;
@@ -903,7 +977,7 @@ function initJets() {
   }
   requestAnimationFrame(frame);
   return {
-    fire(p, id) { const j = jets[p][id]; if (j) { j.launch = performance.now(); j.kick = 6; } },
+    fire(p, id) { const j = jets[p][id]; if (j) { j.launch = performance.now(); j.kick = 11; } },
     nose(p, id) { const j = jets[p][id]; if (!j || !j.pos) return null; const br = board.getBoundingClientRect(); return { x: br.left + j.pos.x, y: br.top + j.pos.y + 6 }; }
   };
 }
@@ -972,8 +1046,7 @@ function update() {
         if (s && s.wreck) {
           const w = document.createElement("div"); w.className = "wreck" + (p ? " flip" : "");
           w.innerHTML = WRECK_SVG + `<small>Derribado</small>`;
-          const sm = document.createElement("div"); sm.className = "smoke"; sm.innerHTML = "<b></b><b></b><b></b>";
-          d.append(w, sm);
+          d.append(w);
         }
       }
       d.classList.toggle("empty", !s);
@@ -1112,6 +1185,17 @@ async function doFire(p, l) {
     m.style.transition = "";
     const target = L.docks[1 - p];
     const victim = S.slots[1 - p][l];
+    // Cinemática de derribo (se puede saltar tocando la pantalla)
+    if (window.Cinematica && Cinematica.enabled) {
+      music.duck();
+      await Cinematica.play({
+        shooter: p,
+        shooterShip: SHIP_NAMES[p][s.id], victimShip: SHIP_NAMES[1 - p][victim.id],
+        shooterName: S.names[p], victimName: S.names[1 - p],
+        final: alive(1 - p) === 1,
+        onLaunch: () => sfx.launch(), onImpact: () => sfx.boom()
+      });
+    }
     const c = centerOf(target);
     explode(c.x, c.y);
     if (!reduced) {
@@ -1385,6 +1469,10 @@ $("passBtn").addEventListener("click", passClick);
 $("muteBtn").addEventListener("click", () => { muted = !muted; $("muteBtn").classList.toggle("off", muted); });
 $("musicBtn").addEventListener("click", () => { $("musicBtn").classList.toggle("off", !music.toggle()); });
 $("musicBtn").classList.toggle("off", !music.on);
+if (window.Cinematica && Cinematica.supported) {
+  $("cineBtn").classList.toggle("off", !Cinematica.enabled);
+  $("cineBtn").addEventListener("click", () => { Cinematica.setEnabled(!Cinematica.enabled); $("cineBtn").classList.toggle("off", !Cinematica.enabled); });
+} else $("cineBtn").hidden = true;
 document.addEventListener("pointerdown", () => { if (S && S.over == null && $("setup").hidden) music.start(); }, { once: true });
 $("newBtn").addEventListener("click", () => { if (NET.on) closeNet(); openSetup(); });
 $("namesBtn").addEventListener("click", () => { $("over").hidden = true; if (NET.on) closeNet(); openSetup(); });
@@ -1437,6 +1525,22 @@ document.addEventListener("keydown", e => {
   if ((e.key === " " || e.key === "Enter") && S && S.phase === "roll" && document.activeElement === document.body) { e.preventDefault(); rollClick(); }
   if (S && S.phase === "choose" && ["1", "2", "3"].includes(e.key)) fireClick(S.turn, +e.key - 1);
 });
+
+// ---------- Restos en llamas: fuego y columna de humo negro continuos ----------
+setInterval(() => {
+  if (reduced || document.hidden || !S || (window.Cinematica && Cinematica.playing) || !$("setup").hidden) return;
+  for (let l = 0; l < 3; l++) for (const p of [0, 1]) {
+    const sl = S.slots[p][l];
+    if (!sl || !sl.wreck) continue;
+    const r = lanes[l].docks[p].getBoundingClientRect();
+    if (r.bottom < 0 || r.top > innerHeight) continue;
+    const x = r.left + r.width * (.4 + Math.random() * .2), y = r.top + r.height * .5;
+    emit([
+      P({ x, y, vx: (Math.random() - .5) * .5, vy: -.5 - Math.random() * .5, r: 3 + Math.random() * 3, grow: -.05, decay: .06, add: true, puff: true, stages: true, variant: (Math.random() * 3) | 0, rot: Math.random() * 6 }),
+      P({ x, y: y - 4, vx: (Math.random() - .5) * .3 + .15, vy: -.55 - Math.random() * .35, r: 4 + Math.random() * 3, grow: .16, decay: .007, drag: .995, alpha: .65, puff: true, variant: (Math.random() * 3) | 0, rot: Math.random() * 6, color: DSMOKE })
+    ]);
+  }
+}, 110);
 
 // ---------- Escenario: cañón al atardecer (pintado por el juego) ----------
 (() => {
@@ -1543,8 +1647,32 @@ document.addEventListener("keydown", e => {
     gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(10,4,4,.55)");
     g.fillStyle = gr; g.fillRect(0, 0, W, H);
   }
+  // nubes altas: se pintan una vez (dos copias iguales) y se desplazan con transform
+  function paintClouds() {
+    const W = innerWidth, H = innerHeight, hy = H * (W < H ? .36 : .46);
+    document.documentElement.style.setProperty("--hy", hy + "px");
+    const cc = $("cloudfx"), dpr = Math.min(1.5, devicePixelRatio || 1);
+    cc.width = W * 2 * dpr; cc.height = hy * dpr;
+    const q = cc.getContext("2d"); q.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const rc = rng(77), list = [];
+    for (let i = 0; i < 11; i++) list.push({ x: rc() * W, y: hy * (.08 + rc() * .5), w: W * (.2 + rc() * .35), h: 3 + rc() * 7, a: .14 + rc() * .18 });
+    for (const off of [0, W]) for (const c of list) for (const dx of [0, -W, W]) {
+      const x = c.x + off + dx; if (x + c.w < off - W * .5 || x - c.w > off + W * 1.5) continue;
+      q.save(); q.translate(x, c.y); q.scale(c.w / c.h, 1);
+      const gr = q.createRadialGradient(0, 0, 0, 0, 0, c.h);
+      gr.addColorStop(0, `rgba(255,214,200,${c.a})`); gr.addColorStop(1, "rgba(255,200,200,0)");
+      q.fillStyle = gr; q.beginPath(); q.arc(0, 0, c.h, 0, Math.PI * 2); q.fill(); q.restore();
+    }
+  }
   let tmr = 0, lastW = 0, lastH = 0;
-  function maybe() { if (Math.abs(innerWidth - lastW) > 40 || Math.abs(innerHeight - lastH) > 120) { lastW = innerWidth; lastH = innerHeight; paint(); } }
+  function maybe() { if (Math.abs(innerWidth - lastW) > 40 || Math.abs(innerHeight - lastH) > 120) { lastW = innerWidth; lastH = innerHeight; paint(); paintClouds(); } }
+  // grano de película: textura de ruido generada una vez
+  try {
+    const n = document.createElement("canvas"); n.width = n.height = 128; const ng = n.getContext("2d"), im = ng.createImageData(128, 128);
+    for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255 | 0; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
+    ng.putImageData(im, 0, 0);
+    $("grain").style.background = `url(${n.toDataURL()})`;
+  } catch {}
   addEventListener("resize", () => { clearTimeout(tmr); tmr = setTimeout(maybe, 150); });
   maybe();
 })();
@@ -1553,6 +1681,7 @@ document.addEventListener("keydown", e => {
 buildBoard();
 let J3 = null;
 try { J3 = initJets(); } catch (e) { console.warn("3D no disponible", e); document.body.classList.remove("three"); }
+setTimeout(() => window.Cinematica && Cinematica.preload(), 1200);
 newGame([store.get("bm-n0") || "Jugador 1", store.get("bm-n1") || "Jugador 2"], 0);
 S.slots[0][0].m = 4; S.slots[1][1].m = 7; S.slots[0][2].m = 9;
 update();
