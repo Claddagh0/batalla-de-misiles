@@ -9,7 +9,7 @@ Juego por turnos para dos jugadores, en el navegador. Escuadrón azul contra esc
 ## Cómo jugar
 
 - **Este celular:** los dos juegan pasándose el mismo teléfono.
-- **En red:** cada uno en su celular. Uno toca *Crear en red* y envía el código; el otro toca *Unirse*, pega el código y devuelve la respuesta. La conexión es directa entre navegadores (WebRTC), sin servidor.
+- **Online:** cada uno en su celular, desde cualquier red (WiFi o datos). Uno toca *Crear partida* y envía la invitación (un link con un código de 5 letras); el otro abre el link y toca *Unirme*. Las jugadas viajan por Firebase Realtime Database.
 
 Todo el juego está en `index.html`: no necesita instalación ni dependencias.
 

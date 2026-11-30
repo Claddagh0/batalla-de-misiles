@@ -1494,7 +1494,7 @@ async function shareCode(id) {
 
 
 // ---------- Juego online por internet (Firebase Realtime Database, sin librerías) ----------
-const ONLINE_URL = (window.BM_ONLINE_URL || "").replace(/\/+$/, "");
+const ONLINE_URL = (window.BM_ONLINE_URL || "https://batalla-de-misiles-default-rtdb.firebaseio.com").replace(/\/+$/, "");
 const ROOM_ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const ON = { es: null, code: null, seen: new Set(), chain: Promise.resolve() };
 async function fb(path, method = "GET", body) {
