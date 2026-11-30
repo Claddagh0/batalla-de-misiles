@@ -285,6 +285,8 @@ body.three .missile { filter: none; }
 body.three .ship small { position: relative; top: 20px; }
 .missile { transform: translate(-50%, -50%) rotate(var(--rot, 0deg)); }
 .ghost.off { opacity: .5; text-decoration: line-through; }
+.roomcode { font: 400 clamp(34px, 11vw, 46px)/1 var(--title); letter-spacing: .3em; text-align: center; color: var(--amber); text-shadow: 0 0 18px rgba(255,194,61,.55); padding: 14px 0 12px .3em; background: rgba(3,7,20,.6); border: 1px dashed rgba(255,194,61,.5); user-select: all; }
+.field input.codein { font: 400 26px/1 var(--title); letter-spacing: .35em; text-transform: uppercase; text-align: center; }
 canvas#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 40; }
 .flash { position: fixed; inset: 0; background: #fff0c8; pointer-events: none; z-index: 39; opacity: 0; }
 .flash.go { animation: flash .45s ease-out; }
@@ -388,6 +390,26 @@ canvas#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events
         <button class="primary" type="button" id="hostConnect">Conectar</button>
       </div>
       <p class="netmsg" id="hostMsg"></p>
+    </div>
+
+    <div class="pane" id="paneOHost" hidden>
+      <p>Juegan por internet, cada uno en su celular y desde cualquier red (WiFi o datos). Tú pilotas el escuadrón azul y empiezas.</p>
+      <div class="field t0"><label for="oHostName">Tu nombre</label><input id="oHostName" maxlength="18" placeholder="Jugador 1" autocomplete="off"></div>
+      <button class="primary" type="button" id="oHostGen">Crear partida</button>
+      <div class="pane" id="oHostStep2" hidden>
+        <div class="step"><span class="num">1</span><span>Pásale este código a tu rival, o envíale la invitación.</span></div>
+        <div class="roomcode" id="oCode" aria-live="polite"></div>
+        <div class="row"><button class="ghost" type="button" id="oShare">Enviar invitación</button><button class="ghost" type="button" id="oCopy">Copiar link</button></div>
+      </div>
+      <p class="netmsg" id="oHostMsg"></p>
+    </div>
+
+    <div class="pane" id="paneOJoin" hidden>
+      <p>Juegan por internet, cada uno en su celular y desde cualquier red (WiFi o datos). Tú pilotas el escuadrón rojo.</p>
+      <div class="field t1"><label for="oJoinName">Tu nombre</label><input id="oJoinName" maxlength="18" placeholder="Jugador 2" autocomplete="off"></div>
+      <div class="field t1"><label for="oJoinCode">Código de la partida</label><input id="oJoinCode" class="codein" maxlength="5" placeholder="ABCDE" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+      <button class="primary" type="button" id="oJoinGen">Unirme</button>
+      <p class="netmsg" id="oJoinMsg"></p>
     </div>
 
     <div class="pane" id="paneJoin" hidden>
@@ -1322,6 +1344,8 @@ function waitIce(pc) {
 }
 function netMsg(id, html, cls = "") { const e = $(id); e.className = "netmsg " + cls; e.innerHTML = html; }
 function closeNet() {
+  closeOnline();
+  NET.kind = null; NET.started = false;
   clearTimeout(NET.connectTimer);
   const { pc, ch } = NET;
   NET.on = false; NET.me = null; NET.pc = null; NET.ch = null;
@@ -1330,6 +1354,7 @@ function closeNet() {
   $("netPill").hidden = true;
 }
 function send(msg) {
+  if (NET.kind === "online") { if (NET.on) sendOnline(msg); return; }
   if (!NET.on || !NET.ch || NET.ch.readyState !== "open") return;
   try { NET.ch.send(JSON.stringify(msg)); } catch {}
 }
@@ -1385,11 +1410,15 @@ function onNet(m) {
   }
 }
 function startOnline(names) {
+  if (NET.started && NET.kind === "online") return;
+  NET.started = true;
+  if (NET.kind === "online") onlinePill(true);
+  sfx.join();
   $("setup").hidden = true; $("over").hidden = true;
   queue = Promise.resolve(); busy = false;
   newGame(names, 0);
   music.start();
-  addLog(`Conectados en red. ${nameTag(0)} contra ${nameTag(1)}. Empieza ${nameTag(0)}.`);
+  addLog(`${NET.kind === "online" ? "Conectados por internet" : "Conectados en red"}. ${nameTag(0)} contra ${nameTag(1)}. Empieza ${nameTag(0)}.`);
   keepAwake();
 }
 async function keepAwake() { try { await navigator.wakeLock?.request("screen"); } catch {} }
@@ -1463,6 +1492,132 @@ async function shareCode(id) {
   try { await navigator.share({ text }); } catch {}
 }
 
+
+// ---------- Juego online por internet (Firebase Realtime Database, sin librerías) ----------
+const ONLINE_URL = (window.BM_ONLINE_URL || "https://batalla-de-misiles-default-rtdb.firebaseio.com").replace(/\/+$/, "");
+const ROOM_ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const ON = { es: null, code: null, seen: new Set(), chain: Promise.resolve() };
+async function fb(path, method = "GET", body) {
+  const r = await fetch(`${ONLINE_URL}/${path}.json`, { method, headers: body !== undefined ? { "Content-Type": "application/json" } : undefined, body: body !== undefined ? JSON.stringify(body) : undefined });
+  if (!r.ok) { const e = new Error("http " + r.status); e.status = r.status; throw e; }
+  return r.json();
+}
+function newRoomCode() { const a = new Uint32Array(5); crypto.getRandomValues(a); return [...a].map(x => ROOM_ABC[x % ROOM_ABC.length]).join(""); }
+function inviteLink(code) { return `${location.origin}${location.pathname}?sala=${code}`; }
+function onlinePill(ok) { const p = $("netPill"); p.hidden = false; p.className = "netpill" + (ok ? "" : " off"); p.textContent = ok ? "Online" : "Reconectando…"; }
+function listenRoom(code) {
+  if (ON.es) ON.es.close();
+  ON.seen = new Set();
+  const es = new EventSource(`${ONLINE_URL}/rooms/${code}.json`);
+  ON.es = es;
+  const handle = obj => {
+    for (const k of Object.keys(obj || {}).sort()) {
+      if (ON.seen.has(k)) continue;
+      ON.seen.add(k);
+      const v = obj[k];
+      if (!v || v.f === NET.me) continue;
+      let m; try { m = JSON.parse(v.m); } catch { continue; }
+      onNet(m);
+    }
+  };
+  const onEvent = e => {
+    if (es !== ON.es) return;
+    let d; try { d = JSON.parse(e.data); } catch { return; }
+    if (!d) return;
+    const { path, data } = d;
+    if (path === "/") { if (data === null) { if (e.type === "put") roomGone(); return; } handle(data.msgs); }
+    else if (path === "/msgs") handle(data);
+    else if (path.startsWith("/msgs/")) { const k = path.slice(6); if (!k.includes("/")) handle({ [k]: data }); }
+  };
+  es.addEventListener("put", onEvent);
+  es.addEventListener("patch", onEvent);
+  es.addEventListener("cancel", () => roomGone());
+  es.onopen = () => { if (es === ON.es && S && $("setup").hidden) onlinePill(true); };
+  es.onerror = () => { if (es === ON.es && $("setup").hidden) onlinePill(false); };
+}
+function sendOnline(msg) {
+  if (!ON.code) return;
+  const code = ON.code, body = { f: NET.me, m: JSON.stringify(msg) };
+  // en cadena, para que las jugadas lleguen en orden
+  ON.chain = ON.chain.then(() => fb(`rooms/${code}/msgs`, "POST", body)).catch(() => {
+    if (ON.code === code) { onlinePill(false); setTimeout(() => { if (ON.code === code) sendOnline(msg); }, 1500); }
+  });
+}
+function closeOnline() {
+  if (ON.es) { ON.es.close(); ON.es = null; }
+  if (ON.code) {
+    const c = ON.code; ON.code = null;
+    // borrar la sala avisa al rival que salimos
+    fetch(`${ONLINE_URL}/rooms/${c}.json`, { method: "DELETE", keepalive: true }).catch(() => {});
+  }
+}
+function roomGone() {
+  if (!ON.code) return;
+  const rival = S && NET.me != null && NET.started ? S.names[1 - NET.me] : "Tu rival";
+  ON.code = null;
+  closeNet();
+  $("over").hidden = true;
+  openSetup(`${rival} salió de la partida. Creen una nueva para seguir jugando.`);
+}
+addEventListener("pagehide", () => { if (ON.code) closeOnline(); });
+
+async function onlineHost() {
+  const name = $("oHostName").value.trim() || "Jugador 1";
+  store.set("bm-n0", name);
+  closeNet();
+  $("oHostGen").disabled = true;
+  netMsg("oHostMsg", `<span class="spin"></span>Creando partida…`);
+  try {
+    let code = null;
+    for (let i = 0; i < 6 && !code; i++) { const c = newRoomCode(); if (!(await fb(`rooms/${c}`))) code = c; }
+    if (!code) throw new Error("sin código");
+    await fb(`rooms/${code}`, "PUT", { host: name, created: { ".sv": "timestamp" } });
+    Object.assign(NET, { kind: "online", on: true, me: 0, myName: name, started: false });
+    ON.code = code;
+    listenRoom(code);
+    $("oCode").textContent = code;
+    $("oHostStep2").hidden = false;
+    netMsg("oHostMsg", `<span class="spin"></span>Esperando a tu rival. No cierres esta página.`);
+    $("oHostGen").textContent = "Crear otra partida";
+  } catch (e) {
+    netMsg("oHostMsg", "No se pudo crear la partida. Revisa tu conexión a internet y prueba de nuevo.", "err");
+  }
+  $("oHostGen").disabled = false;
+}
+async function onlineJoin() {
+  const name = $("oJoinName").value.trim() || "Jugador 2";
+  const code = $("oJoinCode").value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  store.set("bm-n1", name);
+  if (!/^[A-HJ-NP-Z2-9]{5}$/.test(code)) { netMsg("oJoinMsg", "El código tiene 5 letras o números. Revísalo y prueba de nuevo.", "err"); return; }
+  closeNet();
+  $("oJoinGen").disabled = true;
+  netMsg("oJoinMsg", `<span class="spin"></span>Buscando la partida…`);
+  try {
+    const room = await fb(`rooms/${code}`);
+    if (!room) { netMsg("oJoinMsg", "No hay ninguna partida con ese código. Pídele a tu rival que te lo vuelva a pasar.", "err"); $("oJoinGen").disabled = false; return; }
+    if (room.guest) { netMsg("oJoinMsg", "Esa partida ya tiene dos jugadores.", "err"); $("oJoinGen").disabled = false; return; }
+    await fb(`rooms/${code}/guest`, "PUT", name);
+    Object.assign(NET, { kind: "online", on: true, me: 1, myName: name, started: false });
+    ON.code = code;
+    listenRoom(code);
+    netMsg("oJoinMsg", `<span class="spin"></span>Conectando con ${esc(room.host || "tu rival")}…`, "ok");
+    sendOnline({ t: "hello", name });
+  } catch (e) {
+    netMsg("oJoinMsg", e.status === 401 || e.status === 403 ? "Esa partida ya tiene dos jugadores." : "No se pudo entrar. Revisa tu conexión a internet y prueba de nuevo.", "err");
+  }
+  $("oJoinGen").disabled = false;
+}
+async function shareInvite() {
+  const code = $("oCode").textContent, url = inviteLink(code);
+  const text = `¡Te desafío a Batalla de Misiles! Entra con este link: ${url} (código ${code})`;
+  try { await navigator.share({ text }); } catch {}
+}
+async function copyInvite(btn) {
+  const url = inviteLink($("oCode").textContent);
+  try { await navigator.clipboard.writeText(url); } catch { const r = document.createRange(); r.selectNodeContents($("oCode")); getSelection().removeAllRanges(); getSelection().addRange(r); }
+  const t = btn.textContent; btn.textContent = "Copiado"; setTimeout(() => btn.textContent = t, 1500);
+}
+
 // ---------- UI wiring ----------
 $("rollBtn").addEventListener("click", rollClick);
 $("passBtn").addEventListener("click", passClick);
@@ -1489,8 +1644,19 @@ if (!navigator.share) { $("hostShare").hidden = true; $("joinShare").hidden = tr
 function setMode(mode) {
   document.querySelectorAll(".mode").forEach(b => b.classList.toggle("on", b.dataset.mode === mode));
   $("paneLocal").hidden = mode !== "local";
-  $("paneHost").hidden = mode !== "host";
-  $("paneJoin").hidden = mode !== "join";
+  $("paneHost").hidden = ONLINE_URL || mode !== "host";
+  $("paneJoin").hidden = ONLINE_URL || mode !== "join";
+  $("paneOHost").hidden = !ONLINE_URL || mode !== "host";
+  $("paneOJoin").hidden = !ONLINE_URL || mode !== "join";
+}
+if (ONLINE_URL) {
+  document.querySelector('.mode[data-mode="host"]').textContent = "Crear partida";
+  $("oHostGen").addEventListener("click", onlineHost);
+  $("oJoinGen").addEventListener("click", onlineJoin);
+  $("oJoinCode").addEventListener("keydown", e => { if (e.key === "Enter") onlineJoin(); });
+  $("oShare").addEventListener("click", shareInvite);
+  $("oCopy").addEventListener("click", e => copyInvite(e.currentTarget));
+  if (!navigator.share) $("oShare").hidden = true;
 }
 document.querySelectorAll(".mode").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
 
@@ -1505,6 +1671,9 @@ function openSetup(note) {
   $("hostGen").textContent = "Crear partida";
   $("joinCode").value = "";
   netMsg("hostMsg", ""); netMsg("joinMsg", "");
+  $("oHostName").value = n0; $("oJoinName").value = n1;
+  $("oHostStep2").hidden = true; $("oHostGen").textContent = "Crear partida";
+  netMsg("oHostMsg", ""); netMsg("oJoinMsg", "");
   $("setup").hidden = false;
 }
 $("paneLocal").addEventListener("submit", e => {
@@ -1686,6 +1855,10 @@ newGame([store.get("bm-n0") || "Jugador 1", store.get("bm-n1") || "Jugador 2"], 
 S.slots[0][0].m = 4; S.slots[1][1].m = 7; S.slots[0][2].m = 9;
 update();
 openSetup();
+try {
+  const sala = new URLSearchParams(location.search).get("sala");
+  if (sala && ONLINE_URL) { setMode("join"); $("oJoinCode").value = sala.toUpperCase().slice(0, 5); setTimeout(() => $("oJoinName").focus(), 60); }
+} catch {}
 })();
 </script>
 </body>
